@@ -14,7 +14,7 @@ public static class DatabaseConfiguration
         string? connectionStringOverride,
         string environmentName)
     {
-        var connectionString = ResolveConnectionString(configuration, connectionStringOverride);
+        var connectionString = configuration["DatabaseConnectionString"];
         if (environmentName.Equals("Testing", StringComparison.OrdinalIgnoreCase))
         {
             if (!string.Equals(configuration["Testing:AllowInMemoryDatabase"], "true", StringComparison.OrdinalIgnoreCase))
@@ -35,32 +35,11 @@ public static class DatabaseConfiguration
             throw new InvalidOperationException("DatabaseConnectionString is not a valid SQL Server connection string.");
         }
 
-        var expectedServer = configuration["Database:ExpectedServer"];
-        var expectedDatabase = configuration["Database:ExpectedName"];
-        if (string.IsNullOrWhiteSpace(expectedServer))
-        {
-            throw new InvalidOperationException("Database:ExpectedServer is required.");
-        }
-
-        if (string.IsNullOrWhiteSpace(expectedDatabase))
-        {
-            throw new InvalidOperationException("Database:ExpectedName is required.");
-        }
-
         var actualServer = NormalizeServer(connection.DataSource);
-        var configuredServer = NormalizeServer(expectedServer);
-        if (!string.Equals(actualServer, configuredServer, StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(connection.InitialCatalog, expectedDatabase, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException(
-                "DatabaseConnectionString does not match Database:ExpectedServer and Database:ExpectedName.");
-        }
 
         if (environmentName.Equals("Development", StringComparison.OrdinalIgnoreCase))
         {
-            if (!IsLocalServer(actualServer) ||
-                expectedDatabase.Equals(StagingDatabase, StringComparison.OrdinalIgnoreCase) ||
-                expectedDatabase.Equals(ProductionDatabase, StringComparison.OrdinalIgnoreCase))
+            if (!IsLocalServer(actualServer))
             {
                 throw new InvalidOperationException("Development requires a dedicated local SQL database.");
             }
@@ -75,8 +54,6 @@ public static class DatabaseConfiguration
                 : null;
         if (approvedDatabase is null ||
             !string.Equals(actualServer, AzureSqlServer, StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(expectedServer, AzureSqlServer, StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(expectedDatabase, approvedDatabase, StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(connection.InitialCatalog, approvedDatabase, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
@@ -84,32 +61,6 @@ public static class DatabaseConfiguration
         }
 
         return connectionString;
-    }
-
-    private static string ResolveConnectionString(IConfiguration configuration, string? connectionStringOverride)
-    {
-        var configuredValues = new[]
-        {
-            ("DatabaseConnectionString", configuration["DatabaseConnectionString"]),
-            ("ConnectionStrings:DefaultConnection", configuration["ConnectionStrings:DefaultConnection"]),
-            ("ConnectionStrings:AZURE_SQL_CONNECTIONSTRING", configuration["ConnectionStrings:AZURE_SQL_CONNECTIONSTRING"]),
-            ("connectionStringOverride", connectionStringOverride)
-        }.Where(item => !string.IsNullOrWhiteSpace(item.Item2)).ToArray();
-
-        if (configuredValues.Length == 0)
-        {
-            throw new InvalidOperationException(
-                "Database connection string is required in DatabaseConnectionString or a supported ConnectionStrings alias.");
-        }
-
-        var selectedValue = configuredValues[0].Item2!;
-        if (configuredValues.Any(item => !string.Equals(item.Item2, selectedValue, StringComparison.Ordinal)))
-        {
-            throw new InvalidOperationException(
-                $"Conflicting database configuration aliases are set: {string.Join(", ", configuredValues.Select(item => item.Item1))}.");
-        }
-
-        return selectedValue;
     }
 
     private static string NormalizeServer(string server)

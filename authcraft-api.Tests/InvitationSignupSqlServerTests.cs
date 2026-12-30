@@ -185,6 +185,11 @@ public sealed class InvitationSignupSqlServerTests
             await context.SaveChangesAsync(cancellationToken);
             throw new InjectedSaveFailureException();
         }
+
+        public Task<T> ExecuteInTransactionAsync<T>(
+            Func<CancellationToken, Task<T>> operation,
+            CancellationToken cancellationToken = default)
+            => operation(cancellationToken);
     }
 
     private sealed class InjectedSaveFailureException : Exception

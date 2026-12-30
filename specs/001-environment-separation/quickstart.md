@@ -5,6 +5,30 @@ Development fue validado en LocalDB; no se conectó Azure SQL durante esa valida
 
 ## Prerrequisitos y límites
 
+Estado vigente 2026-11-11: candidato `43034696179`, commit
+`4a55f252d1483259e3d325254d8835ced15e30bb`, evaluado sin publicacion en el
+[run de recuperacion 43040417613](https://github.com/leoperetti/authcraft-api/actions/runs/43040417613).
+Preflight y SQL review-only aprobados, etapas mutantes omitidas. La inspeccion
+posterior confirma constraints confiables y semillas unicas; la API aun responde
+`version=local`. Falta conciliar escrituras recientes y obtener revision
+autenticada propia con el checkpoint `42737737446` antes de considerar
+`review_only=false`. Ninguna aprobacion historica se transfiere a este candidato.
+Ver [evidencia vigente](../../docs/environments.md#conciliacion-read-only-del-candidato-43034696179-2026-11-11).
+Las referencias a candidatos anteriores que siguen abajo son historicas.
+
+Actualizacion: la [revision 6799233596](https://github.com/leoperetti/authcraft-api/issues/11#issuecomment-6799233596)
+ya acepta este candidato y la conciliacion de recuperacion; el parser exacto
+aprobo la ultima decision autenticada del responsable. Falta autorizacion
+operacional separada para ejecutar la publicacion, no otra revision identica.
+
+Resultado posterior: con autorizacion operacional, el
+[run 43043993408](https://github.com/leoperetti/authcraft-api/actions/runs/43043993408)
+publico SQL/API y verifico revocacion, pero fallo el login sintetico del smoke.
+Live/ready independientes confirman healthy y el SHA `4a55f252d1483259e3d325254d8835ced15e30bb`;
+`version=local` ya no es el bloqueo actual. Diagnosticar login, no repetir
+Publish para resolverlo. T040 sigue parcial y no hay baseline exitosa.
+Cualquier recuperacion debe considerar este nuevo intento mutante y sus artefactos.
+
 Estado posterior al despliegue autorizado: run 42737737446 publico SQL y API del
 candidato 42721985281, revoco permisos, pero fallo smoke por version=local.
 Salud live/ready healthy no acredita el SHA esperado; login no se ejecuto.

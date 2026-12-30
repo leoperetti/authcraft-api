@@ -16,6 +16,8 @@ namespace Application
             services.AddScoped<IInvitationService, InvitationService>();
             services.AddScoped<IUserService, UserService>();
             services.AddScoped<IAuditService, AuditService>();
+            services.AddScoped<PaymentAttemptService>();
+            services.AddScoped<SellerAccountService>();
             services.AddSingleton<IEmailService, BrevoEmailService>();
 
             return services;

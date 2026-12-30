@@ -337,6 +337,23 @@ try {
                 'CK_invitations_registered_dni', 'CK_invitations_student_dni', 'CK_invitations_student_profile')
             memberships = @('CK_memberships_status')
             tenants = @('CK_tenants_status')
+            payment_attempts = @(
+                'FK_payment_attempts_tenants', 'CK_payment_attempts_amount',
+                'CK_payment_attempts_currency', 'CK_payment_attempts_state',
+                'CK_payment_attempts_recovery_status', 'CK_payment_attempts_failures',
+                'CK_payment_attempts_ack', 'CK_payment_attempts_utc')
+            payment_provider_results = @(
+                'FK_payment_results_attempts', 'FK_payment_results_tenants',
+                'CK_payment_results_amount', 'CK_payment_results_refunded',
+                'CK_payment_results_currency', 'CK_payment_results_evidence',
+                'CK_payment_results_utc')
+            payment_notifications = @(
+                'FK_payment_notifications_tenants', 'FK_payment_notifications_attempts',
+                'CK_payment_notifications_status', 'CK_payment_notifications_utc')
+            payment_verifications = @(
+                'FK_payment_verifications_attempts', 'FK_payment_verifications_tenants',
+                'CK_payment_verifications_outcome', 'CK_payment_verifications_recovery',
+                'CK_payment_verifications_evidence', 'CK_payment_verifications_utc')
         }
         $unrecognizedSql = $deploymentSql
         foreach ($tableName in $validationTargets.Keys) {

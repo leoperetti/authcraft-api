@@ -368,7 +368,7 @@ public sealed class LocalEnvironmentSqlTests(Xunit.Abstractions.ITestOutputHelpe
             var tableCount = await context.Database.SqlQueryRaw<int>(
                 "SELECT COUNT(*) AS [Value] FROM sys.tables WHERE is_ms_shipped = 0")
                 .SingleAsync();
-            Assert.Equal(13, tableCount);
+            Assert.Equal(17, tableCount);
 
             await VerifyPostdeploymentRejectsExistingTransactionAsync(targetConnectionString, repositoryRoot);
             await VerifyConstraintValidationAsync(targetConnectionString, repositoryRoot);
@@ -479,7 +479,7 @@ public sealed class LocalEnvironmentSqlTests(Xunit.Abstractions.ITestOutputHelpe
         {
             Assert.True(await reader.ReadAsync());
             StagingPublisherSqlTests.AssertReviewPermissions(reader);
-            Assert.Equal(13, reader.GetInt32(reader.GetOrdinal("visible_table_count")));
+            Assert.Equal(17, reader.GetInt32(reader.GetOrdinal("visible_table_count")));
         }
 
         command.CommandText = """

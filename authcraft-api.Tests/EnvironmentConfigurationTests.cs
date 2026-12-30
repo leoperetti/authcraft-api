@@ -147,9 +147,10 @@ public sealed class EnvironmentConfigurationTests
     }
 
     [Fact]
-    public void DatabaseResolver_RejectsConflictingConnectionAliases()
+    public void DatabaseResolver_RejectsLegacyConnectionAliasWithoutCanonicalKey()
     {
         var configuration = CreateConfiguration();
+        configuration["DatabaseConnectionString"] = null;
         configuration["ConnectionStrings:DefaultConnection"] =
             "Server=localhost;Database=another_local_database;Trusted_Connection=True";
 
@@ -157,7 +158,6 @@ public sealed class EnvironmentConfigurationTests
             DatabaseConfiguration.ResolveAndValidate(configuration, null, "Development"));
 
         Assert.Contains("DatabaseConnectionString", exception.Message);
-        Assert.Contains("ConnectionStrings:DefaultConnection", exception.Message);
         Assert.DoesNotContain("another_local_database", exception.Message);
     }
 

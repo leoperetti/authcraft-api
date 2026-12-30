@@ -1,5 +1,6 @@
 using Domain.Audit;
 using Domain.Entities;
+using Domain.Payments;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Data
@@ -22,6 +23,13 @@ namespace Infrastructure.Data
         public DbSet<LocalAccount> LocalAccounts { get; set; } = null!;
         public DbSet<AuditLog> AuditLogs { get; set; } = null!;
         public DbSet<PasswordResetToken> PasswordResetTokens { get; set; } = null!;
+        public DbSet<PaymentAttempt> PaymentAttempts { get; set; } = null!;
+        public DbSet<PaymentProviderResult> PaymentProviderResults { get; set; } = null!;
+        public DbSet<PaymentNotification> PaymentNotifications { get; set; } = null!;
+        public DbSet<PaymentVerification> PaymentVerifications { get; set; } = null!;
+        public DbSet<SellerAccount> SellerAccounts { get; set; } = null!;
+        public DbSet<SellerAccountOperation> SellerAccountOperations { get; set; } = null!;
+        public DbSet<SellerAccountSecretVersion> SellerAccountSecretVersions { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

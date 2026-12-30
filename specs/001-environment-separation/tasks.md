@@ -503,6 +503,24 @@ No agregar tablas para el modelo operativo de publicaciones.
   verify-staging-publisher y preflight-staging; reporte sin operaciones, SQL sin
   DROP/NOCHECK/WAITFOR y siete validaciones explicitas. No se publico ni desplego;
   falta revision autenticada para este candidato.
+  Avance 2026-11-11: candidato 43034696179 y reevaluacion 43040417613 conservan
+  hashes identicos de DeployReport/Script, sin operaciones de esquema.
+  Inspeccion read-only autorizada confirma API healthy/version=local,
+  checks/FK confiables, tres semillas unicas y publicador sin db_owner.
+  Registrado en docs/environments.md. No se consultaron filas ni escrituras
+  recientes de negocio; su conciliacion y la revision autenticada exacta siguen
+  pendientes. No se ejecuto Publish, deploy API, smoke ni cambios de permisos.
+  Revision posterior 2026-11-11: comentario autenticado 6799233596 del responsable
+  acepta el candidato 43034696179 y la conciliacion del checkpoint 42737737446.
+  Parser exacto aprobado para autor, ultima decision, hashes, opciones y
+  aceptaciones. Pendiente autorizacion operacional separada; T040 no completada.
+  Autorizacion operacional recibida y run 43043993408 ejecutado: SQL Publish,
+  revocacion verificada y deploy API aprobados. Smoke fallo en login sintetico,
+  despues de superar salud/SHA; lectura independiente confirma live/ready healthy
+  con version 4a55f252d1483259e3d325254d8835ced15e30bb. No se alcanzo roles.
+  T040 sigue parcial; diagnosticar login sin republicar ni asumir password
+  incorrecta. El nuevo intento mutante requiere evidencia propia de recuperacion,
+  no reutilizar el checkpoint antiguo ignorando esta publicacion posterior.
 - [ ] T041 [US3] Actualizar `docs\environments.md` y `specs\001-environment-separation\quickstart.md` con el workflow realmente activo, secuencia compatible de esquema/API, evidencia de release, prerrequisitos SQL/OIDC, cold start, prohibiciones de notificaciones y gates production; repetir verificación de disparadores remotos y declarar US3 completa solo con staging real validado.
 
 **Avance local 2026-11-09 (T033)**: el preflight T032 ya fue verificado con OIDC

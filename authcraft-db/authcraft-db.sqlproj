@@ -58,6 +58,8 @@
     <Folder Include="Properties" />
     <Folder Include="postdeploys" />
     <Folder Include="Tables" />
+    <Folder Include="Triggers\" />
+    <Folder Include="StoredProcedures\" />
   </ItemGroup>
   <ItemGroup>
     <Build Include="Tables\oauth_accounts.sql" />
@@ -72,6 +74,16 @@
     <Build Include="Tables\memberships.sql" />
     <Build Include="Tables\invitations.sql" />
     <Build Include="Tables\password_reset_tokens.sql" />
+    <Build Include="Tables\payment_attempts.sql" />
+    <Build Include="Tables\payment_provider_results.sql" />
+    <Build Include="Tables\payment_notifications.sql" />
+    <Build Include="Tables\payment_verifications.sql" />
+    <Build Include="Tables\seller_accounts.sql" />
+    <Build Include="Tables\seller_account_operations.sql" />
+    <Build Include="Tables\seller_account_secret_versions.sql" />
+    <Build Include="Triggers\seller_accounts_immutable_identity.sql" />
+    <Build Include="Triggers\payment_attempts_seller_association.sql" />
+    <Build Include="StoredProcedures\BackfillPaymentAttemptSellerAssociations.sql" />
   </ItemGroup>
   <ItemGroup>
     <PostDeploy Include="postdeploys\Script.PostDeployment.sql" />

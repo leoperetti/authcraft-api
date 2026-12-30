@@ -1,8 +1,9 @@
 <!--
 Sync Impact Report
-Version change: 2.1.0 -> 2.2.0
-Modified principles: None
-Added sections: IX. Review Database Deployment Evidence and Integrity
+Version change: 2.3.0 -> 2.4.0
+Modified principles: III. Preserve API and Data Contracts (camelCase JSON
+properties and a coordinated compatibility transition)
+Added sections: None
 Removed sections: None
 Follow-up TODOs: Investigate generated WAITFOR statements and fix/re-evaluate the
 Staging deployment plan before approval; verify post-deployment provider uniqueness.
@@ -33,6 +34,15 @@ transition. Database schema changes MUST remain within the existing SQL project
 and account for deployment impact. SQL column names MUST use lowercase
 snake_case.
 
+JSON property names in contracts owned by this API MUST use lower camelCase,
+for example `checkoutUrl`. Existing non-camelCase contracts MUST be migrated
+through a documented, coordinated compatibility transition with their producers
+and consumers; they MUST NOT be renamed in place without such a transition.
+Existing consumers MUST continue to work until the agreed retirement of the old
+contract. External provider contracts MUST retain the provider's required
+format and be mapped at the integration boundary. This rule concerns JSON
+property names, not values, SQL columns, or other identifiers.
+
 ### IV. Keep Changes Verifiable
 Behavior changes MUST add or update focused tests. The deployment workflow MUST
 build with `dotnet build authcraft-api/authcraft-api.csproj --configuration
@@ -42,7 +52,14 @@ Release`; changes to the SQL project MUST also build with MSBuild
 ### V. Keep Configuration Safe and Explicit
 Changes MUST follow existing ASP.NET Core configuration patterns. Secrets MUST
 remain out of source control. New configuration keys MUST be documented with
-their intended development and production sources.
+their intended development, Staging, and Production sources.
+In Development, the database connection string MUST be retrieved exclusively
+from the user-secret named `DatabaseConnectionString`. In Staging and
+Production, it MUST be retrieved exclusively from Azure Key Vault.
+Database connection retrieval MUST NOT fall back to configuration files,
+environment variables, hardcoded values, or any other source. These exclusive
+sources prevent configuration precedence from overriding the approved secret
+store.
 
 ### VI. Write Readable Code
 Variables MUST use semantic, descriptive names. Single-letter variable names
@@ -121,4 +138,4 @@ change conflicts with a principle, its proposal MUST describe the impact and
 include a compatibility, security, or deployment plan; amend the principle
 when the project decision changes.
 
-**Version**: 2.2.0 | **Ratified**: 2026-11-02 | **Last Amended**: 2026-11-09
+**Version**: 2.4.0 | **Ratified**: 2026-11-02 | **Last Amended**: 2026-12-06

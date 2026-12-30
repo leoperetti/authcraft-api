@@ -11,6 +11,8 @@ using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Security.Claims;
+using authcraft_api.Authentication;
+using Microsoft.AspNetCore.Authentication;
 
 public partial class Program
 {
@@ -42,6 +44,7 @@ public partial class Program
             ["Authentication:Google:ClientId"] = environmentSettings.GoogleClientId,
             ["Authentication:Google:ClientSecret"] = environmentSettings.GoogleClientSecret
         };
+
         builder.Configuration.AddInMemoryCollection(effectiveConfiguration);
 
         builder.Services.AddInfrastructure(
@@ -90,7 +93,13 @@ public partial class Program
             options.AddPolicy("SuperadminOnly", policy =>
                 policy.RequireAuthenticatedUser()
                   .RequireRole("superadmin"));
+            options.AddPolicy("PaymentServiceOnly", policy =>
+                policy.RequireAuthenticatedUser()
+                    .RequireClaim("payment_service", "true"));
         });
+        builder.Services.AddAuthentication()
+            .AddScheme<AuthenticationSchemeOptions, PaymentServiceAuthenticationHandler>(
+                PaymentServiceAuthenticationHandler.Scheme, _ => { });
 
         builder.Services.AddOpenApi();
         builder.Services.AddEndpointsApiExplorer();

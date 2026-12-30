@@ -1940,3 +1940,104 @@ cero `DROP CONSTRAINT`, cero `WITH NOCHECK`, cero `WAITFOR` y siete validaciones
 invitaciones. Los hashes de la evaluacion local anterior no sustituyen estos
 artefactos. No hay revision autenticada para este run y el preflight de
 recuperacion no autoriza el despliegue; T040 sigue pendiente.
+
+### Conciliacion read-only del candidato 43034696179: 2026-11-11
+
+Inspeccion autorizada a las 14:54 UTC, sin Publish, deploy, cambios de permisos,
+smoke autenticado ni consultas a filas de negocio. Solo Staging; no se accedio a
+Production. La conexion SQL fue autorizada incluyendo su posible reactivacion.
+
+Candidato inmutable:
+[43034696179](https://github.com/leoperetti/authcraft-api/actions/runs/43034696179),
+commit `4a55f252d1483259e3d325254d8835ced15e30bb`. Reevaluacion:
+[43040417613](https://github.com/leoperetti/authcraft-api/actions/runs/43040417613),
+checkpoint parcial `42737737446`. Los hashes del reporte y SQL originales
+coinciden exactamente con los de la reevaluacion:
+
+- API ZIP, segun manifiesto: `b8b157eeb1cdec02f47020855e214e05a5aa3ed541fb161a1ae7d114265dfcd9`
+- DACPAC, segun manifiesto: `3c9b3f0682e9542564924bf54c8977e66e5103819b86b0782fc25b5c7ab40681`
+- DeployReport: `ed7fb903c9a72acfc69017a4f9e9ec6c61623eceedaef928ca38c68c7b315f37`
+- SQL: `20b7fc7c958915e0131cd84b0f6999659ff35a686d48ae6c036c80e440406a6a`
+
+SqlPackage registrado: `170.4.53.0`, SHA-256
+`907454a8848e9617666ac03db8c18e82a15e0435aaa223d8d132f830a7841d26`.
+El DeployReport no contiene operaciones ni Alerts. El SQL conserva el postdeploy
+versionado: tres INSERT condicionales de proveedores y siete validaciones
+WITH CHECK CHECK, con transaccion propia, XACT_ABORT y rollback/rethrow ante error.
+No contiene DROP, DELETE, TRUNCATE, WITH NOCHECK ni WAITFOR ejecutables.
+No se ejecuto ese SQL.
+
+Observaciones del destino:
+
+- `/health/live` y `/health/ready`: healthy, pero `version=local`; no acredita
+  la version activa como el SHA del candidato. No se ejecuto login ni roles.
+- Columnas de invitacion esperadas presentes, incluida `row_version` timestamp.
+  Los checks consultados de invitaciones, memberships y tenants y ambas FK de
+  invitaciones estan habilitados y confiables.
+- Semillas `apple`, `github`, `google`: una por nombre. `UQ_providers_name`
+  es un indice unico habilitado, sin filtro y con `name` como unica columna clave.
+- El usuario contenido del publicador conserva el SID esperado, no pertenece a
+  db_owner ni a roles explicitos. Sus permisos explicitos consultados son CONNECT,
+  VIEW DEFINITION y SELECT sobre sql_expression_dependencies y __RefactorLog.
+  Esto describe catalogo, no sustituye una prueba OIDC de permisos efectivos.
+- El delta de fuente entre el candidato aplicado parcialmente `6f139baa` y este
+  candidato no cambia Application, Domain ni Infrastructure. En API corrige
+  exclusivamente la incorporacion del SHA de compilacion; en SQL alinea los dos
+  checks DNI con las expresiones existentes del destino. No identifica por si
+  solo los binarios que estan ejecutandose actualmente.
+
+Limites pendientes: no se leyeron escrituras recientes de negocio ni se acredita
+compatibilidad funcional de la API activa desconocida. El responsable debe
+confirmar esos puntos y revisar impacto/recuperacion antes de aceptar
+`live_state_reconciled=accepted`. La ultima revision autenticada consultada en
+#11 corresponde al candidato anterior `42721985281`, no a este.
+T033/T040 permanecen parciales; no hay nueva aprobacion ni autorizacion de Publish.
+
+Actualizacion 2026-11-11 14:59 UTC: el responsable publico la
+[revision 6799233596](https://github.com/leoperetti/authcraft-api/issues/11#issuecomment-6799233596)
+para el candidato `43034696179`. La ultima decision autenticada fue verificada
+con `Test-DeploymentReviewRecord`: autor, run/commit/baseline/destino, hashes,
+opciones y aceptaciones exactas, incluidos checkpoint `42737737446` y
+`live_state_reconciled=accepted`. La conciliacion de uso/escrituras y el impacto
+son aceptaciones del responsable, no conclusiones de una lectura de datos de
+negocio. Esta revision sustituye el pendiente de aprobacion del parrafo anterior;
+no convierte el despliegue parcial en baseline exitosa. Falta autorizacion
+operacional separada para grant/revoke, SQL Publish, deploy API y smoke.
+T040 permanece pendiente; no hubo nuevas operaciones mutantes.
+
+Autorizacion operacional posterior recibida para el candidato exacto: permisos
+temporales/revocacion, SQL Publish/postdeploy, deploy API y smoke sintetico
+existente, exclusivamente Staging y sin rollback destructivo. Se despacho el
+[run 43043993408](https://github.com/leoperetti/authcraft-api/actions/runs/43043993408)
+desde main `4a0b06ef7d87a40f1f9ca2f2b81bb8cb587afa2e`, con
+`release_run_id=43034696179`, `review_issue_number=11`,
+`staging_baseline_sha=unknown`, `allow_initial_staging_bootstrap=false`,
+`recovery_deployment_run_id=42737737446` y `review_only=false`.
+El despacho no acredita exito ni completa T040; requiere evidencia final de
+SQL/API/smoke y revocacion verificada. Production permanece bloqueado.
+
+Resultado final del run `43043993408`: `failure` en smoke, sin rollback.
+El artefacto `staging-deployment-attempt` conserva
+`schema_result=succeeded`, `permission_grant_result=succeeded`,
+`permission_revoke_result=succeeded`, `application_result=succeeded`,
+`smoke_result=failed`, `failure_stage=smoke`. Sus hashes report/SQL coinciden con
+los aprobados; el ensayo transaccional del runner paso con SqlPackage 170.4.53.0.
+El registro conserva `postdeploy_result=unknown`, `health_result=unknown` y
+`authentication_result=unknown`: no reinterpretar esos campos como aprobados.
+
+El log sanitizado indica `Staging synthetic-account login failed.`; ese punto
+solo se alcanza despues de comprobar salud y SHA. Una lectura HTTP independiente
+posterior confirmo live/ready `healthy` y
+`version=4a55f252d1483259e3d325254d8835ced15e30bb`. El problema de `version=local`
+queda resuelto para la API activa. El lookup autenticado de roles no se alcanzo.
+El smoke no conserva status HTTP ni motivo sanitizado del login: no se acredita
+si fallo la password, el clientId, la cuenta/tenant o una dependencia del servidor.
+Los nombres de secretos configurados no prueban correspondencia con esa cuenta.
+
+Staging ya tiene el SQL/API del candidato, pero no es un release validado:
+T040 permanece parcial, no hay baseline exitosa ni promocion autorizada.
+El nuevo intento parcial debe incluirse en cualquier recuperacion posterior;
+el checkpoint anterior no puede reutilizarse ignorando esta mutacion posterior.
+No se repitio Publish, no se cambiaron credenciales ni se crearon cuentas.
+El siguiente paso es diagnosticar el login sintetico de forma acotada, sin
+republicar SQL/API ni exponer passwords, tokens o cuerpos de respuesta sensibles.
