@@ -152,14 +152,6 @@ public sealed class SuperadminBootstrapper
 
     private async Task EnsureLocalAccountAsync(long identityId, CancellationToken cancellationToken)
     {
-        var hasLocalAccount = await _appDbContext.LocalAccounts
-            .AnyAsync(localAccount => localAccount.IdentityId == identityId, cancellationToken);
-
-        if (hasLocalAccount)
-        {
-            return;
-        }
-
         var now = DateTimeOffset.UtcNow;
         var salt = new byte[16];
         RandomNumberGenerator.Fill(salt);
@@ -174,8 +166,19 @@ public sealed class SuperadminBootstrapper
         };
 
         var passwordHash = await argon2.GetBytesAsync(32);
+        var localAccount = await _appDbContext.LocalAccounts
+            .SingleOrDefaultAsync(account => account.IdentityId == identityId, cancellationToken);
 
-        var localAccount = new LocalAccount
+        if (localAccount != null)
+        {
+            localAccount.PasswordHash = passwordHash;
+            localAccount.Salt = salt;
+            localAccount.Algorithm = "argon2id$m=65536,t=4,p=" + argon2.DegreeOfParallelism;
+            localAccount.UpdatedAt = now;
+            return;
+        }
+
+        await _appDbContext.LocalAccounts.AddAsync(new LocalAccount
         {
             IdentityId = identityId,
             PasswordHash = passwordHash,
@@ -183,9 +186,7 @@ public sealed class SuperadminBootstrapper
             Algorithm = "argon2id$m=65536,t=4,p=" + argon2.DegreeOfParallelism,
             CreatedAt = now,
             UpdatedAt = now
-        };
-
-        await _appDbContext.LocalAccounts.AddAsync(localAccount, cancellationToken);
+        }, cancellationToken);
     }
 
     private async Task EnsureMembershipAsync(long identityId, long tenantId, int superadminRoleId, CancellationToken cancellationToken)

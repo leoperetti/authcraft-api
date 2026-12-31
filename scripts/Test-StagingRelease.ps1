@@ -10,17 +10,27 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$identifier = [Environment]::GetEnvironmentVariable('AUTHCRAFT_STAGING_SMOKE_IDENTIFIER')
-$password = [Environment]::GetEnvironmentVariable('AUTHCRAFT_STAGING_SMOKE_PASSWORD')
-$clientId = [Environment]::GetEnvironmentVariable('AUTHCRAFT_STAGING_SMOKE_CLIENT_ID')
-$expectedTenant = [Environment]::GetEnvironmentVariable('AUTHCRAFT_STAGING_SMOKE_TENANT_CLIENT_ID')
+$vaultName = 'authcraft-vault-staging'
+$identifier = (& az keyvault secret show --vault-name $vaultName `
+        --name SuperadminBootstrap--Email --query value --output tsv 2>$null)
+$password = (& az keyvault secret show --vault-name $vaultName `
+        --name SuperadminBootstrap--Password --query value --output tsv 2>$null)
+$clientId = (& az webapp config appsettings list `
+        --resource-group AuthCraft `
+        --name authcraft-api-staging `
+        --query "[?name=='SuperadminBootstrap__TenantClientId'].value | [0]" `
+        --output tsv 2>$null)
+$identifier = ($identifier -join '').Trim()
+$password = ($password -join '').Trim()
+$clientId = ($clientId -join '').Trim()
+$expectedTenant = $clientId
 
 if ([string]::IsNullOrWhiteSpace($identifier) -or
     [string]::IsNullOrWhiteSpace($password) -or
     [string]::IsNullOrWhiteSpace($clientId) -or
     [string]::IsNullOrWhiteSpace($expectedTenant) -or
     $clientId -cne $expectedTenant) {
-    Write-Error 'Staging smoke credentials and the matching staging tenant must be provided in process environment variables.'
+    Write-Error 'Staging bootstrap credentials and tenant could not be resolved from approved Azure configuration.'
     exit 1
 }
 
@@ -89,6 +99,7 @@ catch {
 }
 finally {
     $loginBody = $null
+    $password = $null
 }
 
 if ([string]::IsNullOrWhiteSpace($authentication.AccessToken) -or

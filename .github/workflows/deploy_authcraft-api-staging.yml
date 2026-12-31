@@ -148,31 +148,6 @@ jobs:
         run: |
           "started_at=$([DateTimeOffset]::UtcNow.ToString('o'))" | Add-Content -Path $env:GITHUB_OUTPUT
 
-      - name: Require synthetic Staging smoke credentials before remote changes
-        if: inputs.review_only != true && success()
-        id: credentials
-        shell: pwsh
-        env:
-          AUTHCRAFT_STAGING_SMOKE_IDENTIFIER: ${{ secrets.AUTHCRAFT_STAGING_SMOKE_IDENTIFIER }}
-          AUTHCRAFT_STAGING_SMOKE_PASSWORD: ${{ secrets.AUTHCRAFT_STAGING_SMOKE_PASSWORD }}
-          AUTHCRAFT_STAGING_SMOKE_CLIENT_ID: ${{ secrets.AUTHCRAFT_STAGING_SMOKE_CLIENT_ID }}
-          AUTHCRAFT_STAGING_SMOKE_TENANT_CLIENT_ID: ${{ secrets.AUTHCRAFT_STAGING_SMOKE_TENANT_CLIENT_ID }}
-        run: |
-          $requiredSecrets = @(
-            'AUTHCRAFT_STAGING_SMOKE_IDENTIFIER',
-            'AUTHCRAFT_STAGING_SMOKE_PASSWORD',
-            'AUTHCRAFT_STAGING_SMOKE_CLIENT_ID',
-            'AUTHCRAFT_STAGING_SMOKE_TENANT_CLIENT_ID'
-          )
-          foreach ($secretName in $requiredSecrets) {
-            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($secretName))) {
-              throw "Required synthetic Staging smoke secret $secretName is not configured."
-            }
-          }
-          if ($env:AUTHCRAFT_STAGING_SMOKE_CLIENT_ID -cne $env:AUTHCRAFT_STAGING_SMOKE_TENANT_CLIENT_ID) {
-            throw 'Synthetic Staging smoke client and tenant identifiers must match.'
-          }
-
       - name: Check out trusted deployment scripts
         uses: actions/checkout@v4
 
@@ -258,6 +233,31 @@ jobs:
           client-id: a2382f63-d653-47f3-82ca-9f2696f63f0a
           tenant-id: b7bd0c07-88dc-4c47-81ba-608fd7607a82
           subscription-id: 948a8f49-fd90-40d9-8fa9-12f722768a7a
+
+      - name: Verify Staging bootstrap smoke identity before remote changes
+        if: inputs.review_only != true && success()
+        id: credentials
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($secretName in @('SuperadminBootstrap--Email', 'SuperadminBootstrap--Password')) {
+            $secretId = az keyvault secret show `
+              --vault-name authcraft-vault-staging `
+              --name $secretName `
+              --query id `
+              --output tsv
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($secretId)) {
+              throw "Required Staging bootstrap secret $secretName is unavailable."
+            }
+          }
+          $clientId = az webapp config appsettings list `
+            --resource-group AuthCraft `
+            --name authcraft-api-staging `
+            --query "[?name=='SuperadminBootstrap__TenantClientId'].value | [0]" `
+            --output tsv
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($clientId)) {
+            throw 'The Staging bootstrap tenant client identifier is unavailable.'
+          }
 
       - name: Verify release provenance and current Staging gates
         id: preflight
@@ -536,11 +536,6 @@ jobs:
         if: inputs.review_only != true && success()
         id: smoke
         shell: pwsh
-        env:
-          AUTHCRAFT_STAGING_SMOKE_IDENTIFIER: ${{ secrets.AUTHCRAFT_STAGING_SMOKE_IDENTIFIER }}
-          AUTHCRAFT_STAGING_SMOKE_PASSWORD: ${{ secrets.AUTHCRAFT_STAGING_SMOKE_PASSWORD }}
-          AUTHCRAFT_STAGING_SMOKE_CLIENT_ID: ${{ secrets.AUTHCRAFT_STAGING_SMOKE_CLIENT_ID }}
-          AUTHCRAFT_STAGING_SMOKE_TENANT_CLIENT_ID: ${{ secrets.AUTHCRAFT_STAGING_SMOKE_TENANT_CLIENT_ID }}
         run: |
           $ErrorActionPreference = 'Stop'
           & .\scripts\Test-StagingRelease.ps1 -ExpectedVersion '${{ needs.resolve-release.outputs.release_sha }}'

@@ -80,10 +80,20 @@ public sealed class StagingReleaseSmokeTests
             Password = $"Synthetic-{Guid.NewGuid():N}";
             File.WriteAllText(_harnessPath, $$"""
                 function az {
-                    if ($args -join ' ' -ne 'webapp show --resource-group AuthCraft --name authcraft-api-staging --query defaultHostName --output tsv') {
-                        throw 'Unexpected Azure metadata request.'
+                    $command = $args -join ' '
+                    if ($command -eq 'webapp show --resource-group AuthCraft --name authcraft-api-staging --query defaultHostName --output tsv') {
+                        return 'authcraft-api-staging-test.azurewebsites.net'
                     }
-                    return 'authcraft-api-staging-test.azurewebsites.net'
+                    if ($command -eq 'keyvault secret show --vault-name authcraft-vault-staging --name SuperadminBootstrap--Email --query value --output tsv') {
+                        return $env:AUTHCRAFT_STAGING_SMOKE_IDENTIFIER
+                    }
+                    if ($command -eq 'keyvault secret show --vault-name authcraft-vault-staging --name SuperadminBootstrap--Password --query value --output tsv') {
+                        return $env:AUTHCRAFT_STAGING_SMOKE_PASSWORD
+                    }
+                    if ($command -eq "webapp config appsettings list --resource-group AuthCraft --name authcraft-api-staging --query [?name=='SuperadminBootstrap__TenantClientId'].value | [0] --output tsv") {
+                        return $env:AUTHCRAFT_STAGING_SMOKE_CLIENT_ID
+                    }
+                    throw "Unexpected Azure request: $command"
                 }
 
                 function Invoke-RestMethod {

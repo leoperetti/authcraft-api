@@ -181,18 +181,22 @@ public sealed class StagingPublisherVerificationTests
         Assert.Contains("production_blocked", workflow, StringComparison.Ordinal);
         Assert.Contains("candidate-release.json", workflow, StringComparison.Ordinal);
         Assert.Contains("AllowAutomaticStagingPush = $true", workflow, StringComparison.Ordinal);
-        var smokeCredentialsGate = workflow.IndexOf("Require synthetic Staging smoke credentials", StringComparison.Ordinal);
+        var smokeCredentialsGate = workflow.IndexOf(
+            "Verify Staging bootstrap smoke identity before remote changes", StringComparison.Ordinal);
         var azureLogin = workflow.IndexOf("Log in to the Staging publisher through OIDC", StringComparison.Ordinal);
         var preflight = workflow.IndexOf("Verify release provenance and current Staging gates", StringComparison.Ordinal);
         var databasePublish = workflow.IndexOf("Publish the reviewed Staging database plan", StringComparison.Ordinal);
         var apiDeploy = workflow.IndexOf("Deploy the same API package to Staging", StringComparison.Ordinal);
         var smoke = workflow.IndexOf("Verify Staging health, synthetic login, and tenant roles", StringComparison.Ordinal);
         Assert.True(smokeCredentialsGate >= 0);
-        Assert.True(azureLogin > smokeCredentialsGate);
-        Assert.True(preflight > azureLogin);
+        Assert.True(azureLogin < smokeCredentialsGate);
+        Assert.True(preflight > smokeCredentialsGate);
         Assert.True(databasePublish > preflight);
         Assert.True(apiDeploy > databasePublish);
         Assert.True(smoke > apiDeploy);
+        Assert.DoesNotContain("secrets.AUTHCRAFT_STAGING_SMOKE", workflow, StringComparison.Ordinal);
+        Assert.Contains("SuperadminBootstrap--Email", workflow, StringComparison.Ordinal);
+        Assert.Contains("SuperadminBootstrap--Password", workflow, StringComparison.Ordinal);
         Assert.Contains("id: transaction-verification", workflow, StringComparison.Ordinal);
         Assert.Contains("TransactionalPublishDocumentsSeparateSchemaAndPostdeploymentCoverage", workflow, StringComparison.Ordinal);
         Assert.Contains("AUTHCRAFT_TRANSACTION_EVIDENCE_DIRECTORY", workflow, StringComparison.Ordinal);

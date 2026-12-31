@@ -104,4 +104,34 @@ public class SuperadminBootstrapperTests
 
         Assert.False(await dbContext.Roles.AnyAsync(role => role.Name == "teacher"));
     }
+
+    [Fact]
+    public async Task Bootstrap_SynchronizesExistingLocalPasswordFromExplicitOptions()
+    {
+        await using var dbContext = CreateDbContext();
+        await CreateBootstrapper(dbContext).BootstrapAsync(CancellationToken.None);
+        var originalAccount = await dbContext.LocalAccounts.SingleAsync();
+        var originalHash = originalAccount.PasswordHash.ToArray();
+        var originalSalt = originalAccount.Salt.ToArray();
+
+        var updatedBootstrapper = new SuperadminBootstrapper(
+            dbContext,
+            Options.Create(new SuperadminBootstrapOptions
+            {
+                Enabled = true,
+                TenantSlug = "tenant-admin-portal",
+                TenantClientId = "tenant_default",
+                TenantName = "Authcraft-Tenants",
+                Email = "admin@example.com",
+                Password = "Rotated-Password-456"
+            }),
+            NullLogger<SuperadminBootstrapper>.Instance);
+
+        await updatedBootstrapper.BootstrapAsync(CancellationToken.None);
+
+        var updatedAccount = await dbContext.LocalAccounts.SingleAsync();
+        Assert.NotEqual(originalHash, updatedAccount.PasswordHash);
+        Assert.NotEqual(originalSalt, updatedAccount.Salt);
+        Assert.StartsWith("argon2id$m=65536,t=4,p=", updatedAccount.Algorithm);
+    }
 }

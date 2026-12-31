@@ -7,6 +7,11 @@ push a `main` valide, empaque, evalue el SQL, resuelva un baseline vivo saludabl
 publique base/API y ejecute smoke dentro del mismo run. La ruta automatica conserva
 la revocacion de permisos temporales y el bloqueo de cambios destructivos; la
 publicacion Production continua deshabilitada y protegida de esta automatizacion.
+El smoke usa exclusivamente la cuenta superadmin creada por bootstrap y obtiene
+email/password desde `authcraft-vault-staging`; GitHub Actions no conserva copias
+de esas credenciales. La identidad OIDC de Staging tiene `Key Vault Secrets User`
+limitado a ese vault. El bootstrap permanece deshabilitado en operacion normal y
+solo sincroniza la password cuando se habilita explicitamente.
 
 Se preservan los cambios locales de invitaciones, signup, bootstrap y el proyecto de
 pruebas. No pertenecen a esta feature y no se revierten. La solucion ya incluye

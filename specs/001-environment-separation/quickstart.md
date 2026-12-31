@@ -471,11 +471,10 @@ destructivo. Antes de poder ejecutarla:
   baseline verificado o `unknown` inicial, opciones y sus cuatro hashes exactos,
   con aceptaciones explicitas de compatibilidad API, impacto de datos y recuperacion.
   No reutilizar la revision ni el DACPAC de `42669270551`;
-- deben existir como GitHub Actions secrets los cuatro datos de una cuenta
-  sintetica exclusiva de Staging (los nombres ya estan configurados):
-  `AUTHCRAFT_STAGING_SMOKE_IDENTIFIER`,
-  `AUTHCRAFT_STAGING_SMOKE_PASSWORD`, `AUTHCRAFT_STAGING_SMOKE_CLIENT_ID` y
-  `AUTHCRAFT_STAGING_SMOKE_TENANT_CLIENT_ID`. No enviar estos valores por chat;
+- debe existir la cuenta superadmin de bootstrap y el publicador OIDC debe tener
+  `Key Vault Secrets User` limitado a `authcraft-vault-staging`. El smoke obtiene
+  `SuperadminBootstrap--Email` y `SuperadminBootstrap--Password` desde ese vault;
+  no deben existir copias en GitHub Actions Secrets.
 - debe verificarse que el principal SQL tenga permisos DacFx de publicacion y un
   procedimiento comprobable para retirarlos inmediatamente. Hoy el principal solo
   tiene permisos de lectura/revision; la autorizacion previa para un `db_owner`
@@ -516,33 +515,8 @@ mostrar la contraseña ni el token. Usarlo solo después de autorizar la cuenta
 sintética y la publicación staging:
 
 ```powershell
-$secretNames = @(
-    'AUTHCRAFT_STAGING_SMOKE_IDENTIFIER',
-    'AUTHCRAFT_STAGING_SMOKE_PASSWORD',
-    'AUTHCRAFT_STAGING_SMOKE_CLIENT_ID',
-    'AUTHCRAFT_STAGING_SMOKE_TENANT_CLIENT_ID'
-)
-$previousValues = @{}
-foreach ($name in $secretNames) {
-    $previousValues[$name] = [Environment]::GetEnvironmentVariable($name)
-}
-$smokeCredential = Get-Credential -Message 'Cuenta sintetica exclusiva de staging'
-try {
-    $env:AUTHCRAFT_STAGING_SMOKE_IDENTIFIER = $smokeCredential.UserName
-    $env:AUTHCRAFT_STAGING_SMOKE_PASSWORD =
-        [Net.NetworkCredential]::new('', $smokeCredential.Password).Password
-    $env:AUTHCRAFT_STAGING_SMOKE_CLIENT_ID = '<clientId sintetico de staging>'
-    $env:AUTHCRAFT_STAGING_SMOKE_TENANT_CLIENT_ID = '<clientId sintetico de staging>'
-    .\scripts\Test-StagingRelease.ps1 -ExpectedVersion '<commit_sha de 40 caracteres>'
-    if ($LASTEXITCODE -ne 0) { throw 'El smoke de staging fallo' }
-}
-finally {
-    foreach ($name in $secretNames) {
-        [Environment]::SetEnvironmentVariable($name, $previousValues[$name])
-    }
-    $smokeCredential = $null
-    $previousValues = $null
-}
+.\scripts\Test-StagingRelease.ps1 -ExpectedVersion '<commit_sha de 40 caracteres>'
+if ($LASTEXITCODE -ne 0) { throw 'El smoke de staging fallo' }
 ```
 
 ## 5. Bloqueos y recuperación
