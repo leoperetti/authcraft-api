@@ -77,6 +77,24 @@ public sealed class DatabaseDeploymentReviewTests
             attempt.RootElement.GetProperty("transaction_verification_reference").GetProperty("deploy_script_sha256").GetString());
     }
 
+    [Fact]
+    public void Publish_AllowsExactMainPushWithoutIssueReview()
+    {
+        using var sandbox = new ReviewSandbox();
+
+        var result = sandbox.Run("automatic-staging-push");
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        using var published = JsonDocument.Parse(result.Output);
+        Assert.Equal("published", published.RootElement.GetProperty("state").GetString());
+        Assert.Equal("automatic_staging_push",
+            published.RootElement.GetProperty("authorization_mode").GetString());
+        Assert.Equal(JsonValueKind.Null, published.RootElement.GetProperty("review_comment_id").ValueKind);
+        Assert.Equal(
+            ["/Action:DeployReport", "/Action:Script", "/Action:DeployReport", "/Action:Script", "/Action:Publish"],
+            sandbox.Actions);
+    }
+
     [Theory]
     [InlineData("recovery-approved", true)]
     [InlineData("recovery-wrong-run", false)]
@@ -341,6 +359,9 @@ public sealed class DatabaseDeploymentReviewTests
                 $script:commentsRead = 0
                 function Invoke-RestMethod {
                     param($Uri, $Headers, $Method, $TimeoutSec)
+                    if ($env:REVIEW_TEST_SCENARIO -eq 'automatic-staging-push') {
+                        throw 'Automatic Staging push must not request an issue review.'
+                    }
                     if ($Headers.Authorization -cne "Bearer $env:GITHUB_TOKEN") {
                         throw 'Expected authenticated request.'
                     }
@@ -461,6 +482,10 @@ public sealed class DatabaseDeploymentReviewTests
                 if ($env:REVIEW_TEST_SCENARIO -like 'recovery-*') {
                     $parameters.RecoveryDeploymentRunId = '42737737446'
                 }
+                if ($env:REVIEW_TEST_SCENARIO -eq 'automatic-staging-push') {
+                    $parameters.Remove('ReviewIssueNumber')
+                    $parameters.AllowAutomaticStagingPush = $true
+                }
                 $proofDirectory = '{{_directory}}'
                 $cases = @(
                     foreach ($protected in @($false, $true)) {
@@ -549,6 +574,14 @@ public sealed class DatabaseDeploymentReviewTests
             processInfo.Environment["AUTHCRAFT_SQL_ACCESS_TOKEN"] = SyntheticToken;
             processInfo.Environment["GITHUB_TOKEN"] = SyntheticToken;
             processInfo.Environment["GITHUB_REPOSITORY"] = "leoperetti/authcraft-api";
+            processInfo.Environment["GITHUB_EVENT_NAME"] =
+                scenario == "automatic-staging-push" ? "push" : "workflow_dispatch";
+            processInfo.Environment["GITHUB_REF"] =
+                "refs/heads/main";
+            processInfo.Environment["GITHUB_RUN_ID"] =
+                "12345";
+            processInfo.Environment["GITHUB_WORKFLOW_REF"] =
+                "leoperetti/authcraft-api/.github/workflows/main_authcraft-api-staging.yml@refs/heads/main";
             processInfo.Environment["REVIEW_TEST_SCENARIO"] = scenario;
             processInfo.Environment["REVIEW_TEST_ACTION_LOG"] = _actionLog;
             processInfo.Environment["REVIEW_TEST_SCHEMA_STATE_PATH"] = SchemaStatePath;

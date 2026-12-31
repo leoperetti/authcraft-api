@@ -1,6 +1,30 @@
-name: Deploy reviewed AuthCraft Staging release
+name: Deploy validated AuthCraft Staging release
 
 on:
+  workflow_call:
+    inputs:
+      release_run_id:
+        type: string
+        required: true
+      review_issue_number:
+        type: string
+        required: false
+      staging_baseline_sha:
+        type: string
+        required: true
+      allow_initial_staging_bootstrap:
+        type: boolean
+        required: true
+      recovery_deployment_run_id:
+        type: string
+        required: false
+      review_only:
+        type: boolean
+        required: true
+      automatic_staging_push:
+        type: boolean
+        required: false
+        default: false
   workflow_dispatch:
     inputs:
       release_run_id:
@@ -46,6 +70,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       release_sha: ${{ steps.release.outputs.release_sha }}
+      release_run_id: ${{ steps.release.outputs.release_run_id }}
+      automatic_staging_push: ${{ steps.release.outputs.automatic_staging_push }}
     steps:
       - name: Verify the original successful Staging release and retained evidence
         id: release
@@ -53,21 +79,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+          AUTOMATIC_STAGING_PUSH: ${{ inputs.automatic_staging_push }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:RELEASE_RUN_ID -notmatch '^[1-9][0-9]*$') {
             throw 'A valid original Staging release run ID is required.'
           }
           $workflowRun = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RELEASE_RUN_ID" | ConvertFrom-Json
+          $expectedEvent = if ($env:AUTOMATIC_STAGING_PUSH -eq 'true') { 'push' } else { 'workflow_dispatch' }
+          $expectedStatus = if ($env:AUTOMATIC_STAGING_PUSH -eq 'true') { 'in_progress' } else { 'completed' }
+          $expectedConclusion = if ($env:AUTOMATIC_STAGING_PUSH -eq 'true') { $null } else { 'success' }
           if ($LASTEXITCODE -ne 0 -or
               $workflowRun.id -cne [long]$env:RELEASE_RUN_ID -or
               $workflowRun.repository.full_name -cne $env:GITHUB_REPOSITORY -or
               $workflowRun.head_repository.full_name -cne $env:GITHUB_REPOSITORY -or
               $workflowRun.head_branch -cne 'main' -or
-              $workflowRun.event -cne 'workflow_dispatch' -or
+              $workflowRun.event -cne $expectedEvent -or
               $workflowRun.path -cne '.github/workflows/main_authcraft-api-staging.yml' -or
-              $workflowRun.status -cne 'completed' -or
-              $workflowRun.conclusion -cne 'success' -or
+              $workflowRun.status -cne $expectedStatus -or
+              $workflowRun.conclusion -cne $expectedConclusion -or
               $workflowRun.head_sha -notmatch '^[a-f0-9]{40}$') {
             throw 'The selected run is not a successful Staging package/evaluation run from main.'
           }
@@ -99,6 +129,8 @@ jobs:
             }
           }
           "release_sha=$($workflowRun.head_sha)" | Add-Content -Path $env:GITHUB_OUTPUT
+          "release_run_id=$env:RELEASE_RUN_ID" | Add-Content -Path $env:GITHUB_OUTPUT
+          "automatic_staging_push=$($env:AUTOMATIC_STAGING_PUSH -eq 'true')" | Add-Content -Path $env:GITHUB_OUTPUT
 
   deploy-reviewed-release:
     if: github.ref == 'refs/heads/main'
@@ -189,7 +221,7 @@ jobs:
         with:
           name: api
           path: ${{ runner.temp }}/staging-release/api
-          run-id: ${{ inputs.release_run_id }}
+          run-id: ${{ needs.resolve-release.outputs.release_run_id }}
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
 
@@ -198,7 +230,7 @@ jobs:
         with:
           name: dacpac
           path: ${{ runner.temp }}/staging-release/dacpac
-          run-id: ${{ inputs.release_run_id }}
+          run-id: ${{ needs.resolve-release.outputs.release_run_id }}
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
 
@@ -207,7 +239,7 @@ jobs:
         with:
           name: release-manifest
           path: ${{ runner.temp }}/staging-release/manifest
-          run-id: ${{ inputs.release_run_id }}
+          run-id: ${{ needs.resolve-release.outputs.release_run_id }}
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
 
@@ -216,7 +248,7 @@ jobs:
         with:
           name: staging-schema-review
           path: ${{ runner.temp }}/staging-release/schema-review
-          run-id: ${{ inputs.release_run_id }}
+          run-id: ${{ needs.resolve-release.outputs.release_run_id }}
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
 
@@ -232,11 +264,12 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+          RELEASE_RUN_ID: ${{ needs.resolve-release.outputs.release_run_id }}
           RELEASE_COMMIT_SHA: ${{ needs.resolve-release.outputs.release_sha }}
           STAGING_BASELINE_SHA: ${{ inputs.staging_baseline_sha }}
           ALLOW_INITIAL_STAGING_BOOTSTRAP: ${{ inputs.allow_initial_staging_bootstrap }}
           RECOVERY_DEPLOYMENT_RUN_ID: ${{ inputs.recovery_deployment_run_id }}
+          ALLOW_LIVE_STAGING_BASELINE: ${{ needs.resolve-release.outputs.automatic_staging_push }}
         run: |
           $ErrorActionPreference = 'Stop'
           $artifactDirectory = Join-Path $env:RUNNER_TEMP 'staging-release'
@@ -282,6 +315,9 @@ jobs:
             }
             $preflightParameters.RecoveryDeploymentRunId = $env:RECOVERY_DEPLOYMENT_RUN_ID
           }
+          if ($env:ALLOW_LIVE_STAGING_BASELINE -eq 'true') {
+            $preflightParameters.AllowLiveStagingBaseline = $true
+          }
           $preflightOutput = & .\scripts\Test-ReleasePreflight.ps1 @preflightParameters
           if ($LASTEXITCODE -ne 0) { throw 'Staging preflight failed. No deployment was attempted.' }
           $preflight = ($preflightOutput -join "`n") | ConvertFrom-Json
@@ -314,7 +350,7 @@ jobs:
         id: recovery-evaluation
         shell: pwsh
         env:
-          RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+          RELEASE_RUN_ID: ${{ needs.resolve-release.outputs.release_run_id }}
           RELEASE_COMMIT_SHA: ${{ needs.resolve-release.outputs.release_sha }}
           SQLPACKAGE_PATH: ${{ steps.transaction-verification.outputs.sqlpackage_path }}
         run: |
@@ -392,11 +428,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
-          RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+          RELEASE_RUN_ID: ${{ needs.resolve-release.outputs.release_run_id }}
           RELEASE_COMMIT_SHA: ${{ needs.resolve-release.outputs.release_sha }}
           REVIEW_ISSUE_NUMBER: ${{ inputs.review_issue_number }}
           STAGING_BASELINE_SHA: ${{ inputs.staging_baseline_sha }}
           RECOVERY_DEPLOYMENT_RUN_ID: ${{ inputs.recovery_deployment_run_id }}
+          AUTOMATIC_STAGING_PUSH: ${{ needs.resolve-release.outputs.automatic_staging_push }}
           SQLPACKAGE_PATH: ${{ steps.transaction-verification.outputs.sqlpackage_path }}
         run: |
           $ErrorActionPreference = 'Stop'
@@ -427,6 +464,9 @@ jobs:
               SqlPackagePath = $env:SQLPACKAGE_PATH
               TransactionVerificationPath = Join-Path $env:RUNNER_TEMP 'staging-deployment-evidence\transaction-verification.json'
               AttemptPath = Join-Path $env:RUNNER_TEMP 'staging-deployment-evidence\sql-attempt.json'
+            }
+            if ($env:AUTOMATIC_STAGING_PUSH -eq 'true') {
+              $deploymentParameters.AllowAutomaticStagingPush = $true
             }
             if (-not [string]::IsNullOrWhiteSpace($env:RECOVERY_DEPLOYMENT_RUN_ID)) {
               $deploymentParameters.RecoveryDeploymentRunId = $env:RECOVERY_DEPLOYMENT_RUN_ID
@@ -510,7 +550,7 @@ jobs:
         if: always()
         shell: pwsh
         env:
-          RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+          RELEASE_RUN_ID: ${{ needs.resolve-release.outputs.release_run_id }}
           RELEASE_COMMIT_SHA: ${{ needs.resolve-release.outputs.release_sha }}
           RECOVERY_DEPLOYMENT_RUN_ID: ${{ inputs.recovery_deployment_run_id }}
           REVIEW_ONLY: ${{ inputs.review_only }}

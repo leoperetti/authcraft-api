@@ -87,7 +87,7 @@ public sealed class DeploymentPipelineTests
         var upload = System.Text.RegularExpressions.Regex.Match(workflow,
             @"(?s)- name: Upload built candidate record\n(?<body>.*?)\n  verify-staging-publisher:");
         Assert.True(upload.Success);
-        Assert.Contains("if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
+        Assert.Contains("if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'",
             upload.Groups["body"].Value, StringComparison.Ordinal);
         Assert.Contains("name: candidate-release", upload.Groups["body"].Value, StringComparison.Ordinal);
         Assert.Contains("retention-days: 30", upload.Groups["body"].Value, StringComparison.Ordinal);
@@ -138,6 +138,23 @@ public sealed class DeploymentPipelineTests
         Assert.False(preflight.RootElement.GetProperty("deployment_authorized").GetBoolean());
         Assert.Equal("authcraft-db-staging", preflight.RootElement.GetProperty("database_name").GetString());
         Assert.Equal("confirmed", preflight.RootElement.GetProperty("staging_preflight").GetProperty("verification_state").GetString());
+    }
+
+    [Fact]
+    public void Preflight_AllowsExactAutomaticPushToUseHealthyLiveBaseline()
+    {
+        using var sandbox = new PipelineSandbox();
+        Assert.Equal(0, sandbox.CreateManifest().ExitCode);
+
+        var result = sandbox.RunPreflight(
+            "refs/heads/main", "staging", sandbox.ParentCommitSha,
+            scenario: "missing-baseline", allowLiveStagingBaseline: true);
+
+        Assert.True(result.ExitCode == 0, result.Output + result.Error);
+        using var preflight = JsonDocument.Parse(result.Output);
+        Assert.Equal("verified", preflight.RootElement.GetProperty("baseline_state").GetString());
+        Assert.Equal(sandbox.ParentCommitSha, preflight.RootElement.GetProperty("baseline_commit_sha").GetString());
+        Assert.False(preflight.RootElement.GetProperty("deployment_authorized").GetBoolean());
     }
 
     [Fact]
@@ -516,6 +533,7 @@ public sealed class DeploymentPipelineTests
             string runId = "12345",
             string scenario = "",
             bool allowInitialBootstrap = false,
+            bool allowLiveStagingBaseline = false,
             string recoveryRunId = "")
         {
             var harnessPath = Path.Combine(DirectoryPath, "preflight-harness.ps1");
@@ -838,6 +856,13 @@ public sealed class DeploymentPipelineTests
                 }
                 if ('{{allowInitialBootstrap}}' -eq 'True') {
                     $preflightParameters.AllowInitialStagingBootstrap = $true
+                }
+                if ('{{allowLiveStagingBaseline}}' -eq 'True') {
+                    $preflightParameters.AllowLiveStagingBaseline = $true
+                    $env:GITHUB_EVENT_NAME = 'push'
+                    $env:GITHUB_REF = 'refs/heads/main'
+                    $env:GITHUB_REPOSITORY = 'leoperetti/authcraft-api'
+                    $env:GITHUB_RUN_ID = '{{runId}}'
                 }
                 if (-not [string]::IsNullOrWhiteSpace('{{recoveryRunId}}')) {
                     $preflightParameters.RecoveryDeploymentRunId = '{{recoveryRunId}}'

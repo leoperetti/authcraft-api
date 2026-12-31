@@ -103,7 +103,13 @@ No se genera en PR y no constituye autorizacion ni evidencia de despliegue.
 La reanudacion conserva su propio registro actualizado con el intento, no
 sobrescribe el artefacto original ni invalida candidatos historicos por su ausencia.
 
-- Disparadores remotos: push main y workflow_dispatch sobre main; PR solo valida.
+- Disparadores remotos: todo push a main valida, empaqueta, evalua y despliega
+  Staging dentro del mismo run; workflow_dispatch conserva las rutas manuales de
+  diagnostico/recuperacion; PR solo valida sin Azure.
+- La publicacion automatica Staging exige un baseline vivo saludable, identidad
+  del run push/main, plan SQL sin perdida de datos, hashes exactos, permisos
+  temporales revocados y smoke version/login/roles. No constituye aprobacion de
+  Production.
 - Permisos globales contents:read; id-token:write únicamente para jobs Azure autorizados.
 - Serialización de publicación completa, sin cancelar trabajos que ya modifican bases.
 - Staging puede usar subject main mientras no existan environments privados compatibles.

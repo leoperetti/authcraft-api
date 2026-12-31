@@ -18,6 +18,7 @@ param(
     [string]$LastSuccessfulCommitSha,
     [string]$RecoveryDeploymentRunId,
     [switch]$AllowInitialStagingBootstrap,
+    [switch]$AllowLiveStagingBaseline,
     [string]$RepositoryPath = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 )
 
@@ -45,6 +46,13 @@ try {
     }
     if ($GitHubRef -cne 'refs/heads/main') {
         Stop-Preflight 'Release publication requires refs/heads/main.'
+    }
+    if ($AllowLiveStagingBaseline -and
+        ($env:GITHUB_EVENT_NAME -cne 'push' -or
+         $env:GITHUB_REF -cne 'refs/heads/main' -or
+         $env:GITHUB_REPOSITORY -cne 'leoperetti/authcraft-api' -or
+         $env:GITHUB_RUN_ID -cne $ExpectedRunId)) {
+        Stop-Preflight 'A live Staging baseline is allowed only for the exact automatic main push run.'
     }
     $hasRecoveryCheckpoint = -not [string]::IsNullOrWhiteSpace($RecoveryDeploymentRunId)
     $hasKnownBaseline = $LastSuccessfulCommitSha -match '^[A-Fa-f0-9]{40}$'
@@ -242,7 +250,11 @@ try {
                 Stop-Preflight 'Actions history contains ambiguous successful staging deployment jobs.'
             }
         }
-        if ($hasKnownBaseline) {
+        if ($hasKnownBaseline -and $AllowLiveStagingBaseline) {
+            if ($lastStagingRun -and $lastStagingRun.head_sha -cne $LastSuccessfulCommitSha.ToLowerInvariant()) {
+                Stop-Preflight 'Live Staging baseline does not match the newest authenticated Staging deployment history.'
+            }
+        } elseif ($hasKnownBaseline) {
             if ($null -eq $lastStagingRun -or
                 $lastStagingRun.head_sha -cne $LastSuccessfulCommitSha.ToLowerInvariant()) {
                 Stop-Preflight 'Last successful staging release is missing or does not match authenticated Actions history.'

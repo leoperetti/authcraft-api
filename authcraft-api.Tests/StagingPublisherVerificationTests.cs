@@ -95,7 +95,7 @@ public sealed class StagingPublisherVerificationTests
     }
 
     [Fact]
-    public void Workflow_KeepsVerificationOptInAndOutsideArtifactUploadSteps()
+    public void Workflow_AutomatesPushAndKeepsManualDiagnosticsOptIn()
     {
         var workflow = File.ReadAllText(Path.Combine(
             FindRepositoryRoot(), ".github", "workflows", "main_authcraft-api-staging.yml")).ReplaceLineEndings("\n");
@@ -111,14 +111,15 @@ public sealed class StagingPublisherVerificationTests
             Assert.Contains($"          name: {artifact}\n", validation, StringComparison.Ordinal);
         }
         Assert.Contains("inputs.verify_staging_publisher == true", diagnostic, StringComparison.Ordinal);
-        Assert.Contains("github.event_name == 'workflow_dispatch'", diagnostic, StringComparison.Ordinal);
+        Assert.Contains("github.event_name == 'push'", diagnostic, StringComparison.Ordinal);
         Assert.Contains("github.ref == 'refs/heads/main'", diagnostic, StringComparison.Ordinal);
         Assert.Contains("needs: validate", diagnostic, StringComparison.Ordinal);
         Assert.Contains("id-token: write", diagnostic, StringComparison.Ordinal);
         Assert.Contains("Test-StagingPublisher.ps1", diagnostic, StringComparison.Ordinal);
         Assert.Contains("inputs.evaluate_staging_schema == true", diagnostic, StringComparison.Ordinal);
         Assert.Contains("name: staging-schema-review", diagnostic, StringComparison.Ordinal);
-        Assert.Contains("success() && inputs.evaluate_staging_schema == true", diagnostic, StringComparison.Ordinal);
+        Assert.Contains("success() && (github.event_name == 'push' || inputs.evaluate_staging_schema == true)",
+            diagnostic, StringComparison.Ordinal);
         Assert.Contains("actions/download-artifact@v4", diagnostic, StringComparison.Ordinal);
         Assert.Contains("  preflight-staging:", diagnostic, StringComparison.Ordinal);
         Assert.Contains("Test-ReleasePreflight.ps1", diagnostic, StringComparison.Ordinal);
@@ -132,6 +133,10 @@ public sealed class StagingPublisherVerificationTests
         Assert.Contains("last_successful_staging_commit_sha", validation, StringComparison.Ordinal);
         Assert.Contains("actions: read", validation, StringComparison.Ordinal);
         Assert.Contains("deployment_authorized -ne $false", diagnostic, StringComparison.Ordinal);
+        Assert.Contains("deploy-staging:", diagnostic, StringComparison.Ordinal);
+        Assert.Contains("uses: ./.github/workflows/deploy_authcraft-api-staging.yml",
+            diagnostic, StringComparison.Ordinal);
+        Assert.Contains("automatic_staging_push: true", diagnostic, StringComparison.Ordinal);
         Assert.DoesNotContain("webapps-deploy", workflow, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("sql-action", workflow, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Invoke-DatabaseDeployment", workflow, StringComparison.OrdinalIgnoreCase);
@@ -144,6 +149,8 @@ public sealed class StagingPublisherVerificationTests
             FindRepositoryRoot(), ".github", "workflows", "deploy_authcraft-api-staging.yml")).ReplaceLineEndings("\n");
 
         Assert.Contains("workflow_dispatch:", workflow, StringComparison.Ordinal);
+        Assert.Contains("workflow_call:", workflow, StringComparison.Ordinal);
+        Assert.Contains("automatic_staging_push:", workflow, StringComparison.Ordinal);
         Assert.Contains("release_run_id:", workflow, StringComparison.Ordinal);
         Assert.Contains("review_issue_number:", workflow, StringComparison.Ordinal);
         Assert.Contains("staging_baseline_sha:", workflow, StringComparison.Ordinal);
@@ -173,6 +180,7 @@ public sealed class StagingPublisherVerificationTests
             StringComparison.OrdinalIgnoreCase);
         Assert.Contains("production_blocked", workflow, StringComparison.Ordinal);
         Assert.Contains("candidate-release.json", workflow, StringComparison.Ordinal);
+        Assert.Contains("AllowAutomaticStagingPush = $true", workflow, StringComparison.Ordinal);
         var smokeCredentialsGate = workflow.IndexOf("Require synthetic Staging smoke credentials", StringComparison.Ordinal);
         var azureLogin = workflow.IndexOf("Log in to the Staging publisher through OIDC", StringComparison.Ordinal);
         var preflight = workflow.IndexOf("Verify release provenance and current Staging gates", StringComparison.Ordinal);

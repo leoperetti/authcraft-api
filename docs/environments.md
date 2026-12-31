@@ -2,6 +2,12 @@
 
 ## Estado de implementacion
 
+Actualizacion 2026-12-31: el workflow activo de Staging se configura para que todo
+push a `main` valide, empaque, evalue el SQL, resuelva un baseline vivo saludable,
+publique base/API y ejecute smoke dentro del mismo run. La ruta automatica conserva
+la revocacion de permisos temporales y el bloqueo de cambios destructivos; la
+publicacion Production continua deshabilitada y protegida de esta automatizacion.
+
 Se preservan los cambios locales de invitaciones, signup, bootstrap y el proyecto de
 pruebas. No pertenecen a esta feature y no se revierten. La solucion ya incluye
 `authcraft-api.Tests`; se reutiliza su hosting de pruebas.

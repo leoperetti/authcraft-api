@@ -20,7 +20,8 @@ param(
     [string]$RecoveryDeploymentRunId,
     [string]$TransactionVerificationPath,
     [string]$AttemptPath,
-    [string]$AllowedReviewer = 'leoperetti'
+    [string]$AllowedReviewer = 'leoperetti',
+    [switch]$AllowAutomaticStagingPush
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,6 +29,16 @@ $originalSqlAccessToken = [Environment]::GetEnvironmentVariable('AUTHCRAFT_SQL_A
 $originalGitHubToken = [Environment]::GetEnvironmentVariable('GITHUB_TOKEN')
 if ($Mode -eq 'Publish' -and $TargetEnvironment -ne 'staging') {
     throw 'Production database publication is blocked until protected approval is available.'
+}
+if ($AllowAutomaticStagingPush -and
+    ($Mode -ne 'Publish' -or
+     $TargetEnvironment -ne 'staging' -or
+     $env:GITHUB_EVENT_NAME -cne 'push' -or
+     $env:GITHUB_REF -cne 'refs/heads/main' -or
+     $env:GITHUB_REPOSITORY -cne 'leoperetti/authcraft-api' -or
+     $env:GITHUB_RUN_ID -cne $ExpectedRunId -or
+     $env:GITHUB_WORKFLOW_REF -cne 'leoperetti/authcraft-api/.github/workflows/main_authcraft-api-staging.yml@refs/heads/main')) {
+    throw 'Automatic SQL publication is limited to the exact successful main push Staging workflow.'
 }
 if ($Mode -eq 'Publish' -and
     $StagingBaselineSha -cne 'unknown' -and
@@ -374,22 +385,25 @@ try {
         $attempt.postdeploy_transaction = $true
     }
 
-    if ($ReviewIssueNumber -notmatch '^[1-9][0-9]*$') {
-        throw 'Publish requires a GitHub issue with an authenticated deployment review.'
-    }
-    $githubToken = [Environment]::GetEnvironmentVariable('GITHUB_TOKEN')
-    $repository = [Environment]::GetEnvironmentVariable('GITHUB_REPOSITORY')
-    if ([string]::IsNullOrWhiteSpace($githubToken) -or $repository -cne 'leoperetti/authcraft-api') {
-        throw 'Authenticated GitHub review access is unavailable.'
-    }
+    $review = $null
+    if (-not $AllowAutomaticStagingPush) {
+        if ($ReviewIssueNumber -notmatch '^[1-9][0-9]*$') {
+            throw 'Publish requires a GitHub issue with an authenticated deployment review.'
+        }
+        $githubToken = [Environment]::GetEnvironmentVariable('GITHUB_TOKEN')
+        $repository = [Environment]::GetEnvironmentVariable('GITHUB_REPOSITORY')
+        if ([string]::IsNullOrWhiteSpace($githubToken) -or $repository -cne 'leoperetti/authcraft-api') {
+            throw 'Authenticated GitHub review access is unavailable.'
+        }
 
-    $headers = @{
-        Authorization = "Bearer $githubToken"
-        Accept = 'application/vnd.github+json'
-        'X-GitHub-Api-Version' = '2022-11-28'
+        $headers = @{
+            Authorization = "Bearer $githubToken"
+            Accept = 'application/vnd.github+json'
+            'X-GitHub-Api-Version' = '2022-11-28'
+        }
+        $issueUri = "https://api.github.com/repos/$repository/issues/$ReviewIssueNumber"
+        $review = Get-AuthenticatedReview
     }
-    $issueUri = "https://api.github.com/repos/$repository/issues/$ReviewIssueNumber"
-    $review = Get-AuthenticatedReview
 
     $recheckReportPath = Join-Path $artifactDirectory "$TargetEnvironment-recheck-$ExpectedRunId-$evaluationId-report.xml"
     $recheckScriptPath = Join-Path $artifactDirectory "$TargetEnvironment-recheck-$ExpectedRunId-$evaluationId-script.sql"
@@ -406,9 +420,11 @@ try {
         (Get-FileHash -LiteralPath $recheckScriptPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $scriptHash) {
         throw 'DACPAC or SQL plan changed after review. A new review is required.'
     }
-    $recheckedReview = Get-AuthenticatedReview
-    if ($recheckedReview.id -ne $review.id -or $recheckedReview.body -cne $review.body) {
-        throw 'Deployment review changed during revalidation. Publication is blocked.'
+    if (-not $AllowAutomaticStagingPush) {
+        $recheckedReview = Get-AuthenticatedReview
+        if ($recheckedReview.id -ne $review.id -or $recheckedReview.body -cne $review.body) {
+            throw 'Deployment review changed during revalidation. Publication is blocked.'
+        }
     }
     if ((Get-FileHash -LiteralPath $DacpacPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $dacpacHash) {
         throw 'DACPAC changed during approval revalidation. Publication is blocked.'
@@ -450,7 +466,8 @@ try {
         deploy_script_sha256 = $scriptHash
         deploy_report_path = $reportPath
         deploy_script_path = $scriptPath
-        review_comment_id = $review.id
+        review_comment_id = if ($null -ne $review) { $review.id } else { $null }
+        authorization_mode = if ($AllowAutomaticStagingPush) { 'automatic_staging_push' } else { 'issue_review' }
         transaction_scope = $attempt.transaction_scope
         deployment_attempt_path = $AttemptPath
     } | ConvertTo-Json -Compress
