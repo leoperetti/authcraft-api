@@ -10,10 +10,10 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -cne 'true' -or
     $env:GITHUB_REPOSITORY -cne 'leoperetti/authcraft-api' -or
     $env:GITHUB_REF -cne 'refs/heads/main' -or
-    $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or
+$env:GITHUB_EVENT_NAME -notin @('push', 'workflow_dispatch') -or
     $env:GITHUB_RUN_ID -notmatch '^[1-9][0-9]*$' -or
     $env:GITHUB_SHA -notmatch '^[a-f0-9]{40}$') {
-    throw 'Publisher verification requires an explicitly dispatched main run in this repository.'
+    throw 'Publisher verification requires an authorized push or dispatched main run in this repository.'
 }
 if ($EvaluateSchema) {
     foreach ($path in @($DacpacPath, $ManifestPath, $SqlPackagePath)) {

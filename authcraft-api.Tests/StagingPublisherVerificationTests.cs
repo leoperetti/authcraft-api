@@ -354,6 +354,7 @@ public sealed class StagingPublisherVerificationTests
 
     [Theory]
     [InlineData("success", true)]
+    [InlineData("push-success", true)]
     [InlineData("wrong-ref", false)]
     [InlineData("pull-request", false)]
     [InlineData("wrong-repository", false)]
@@ -511,7 +512,12 @@ public sealed class StagingPublisherVerificationTests
             processInfo.Environment["GITHUB_ACTIONS"] = scenario == "not-actions" ? "false" : "true";
             processInfo.Environment["GITHUB_REPOSITORY"] = scenario == "wrong-repository" ? "synthetic/other" : "leoperetti/authcraft-api";
             processInfo.Environment["GITHUB_REF"] = scenario == "wrong-ref" ? "refs/heads/feature" : "refs/heads/main";
-            processInfo.Environment["GITHUB_EVENT_NAME"] = scenario == "pull-request" ? "pull_request" : "workflow_dispatch";
+            processInfo.Environment["GITHUB_EVENT_NAME"] = scenario switch
+            {
+                "pull-request" => "pull_request",
+                "push-success" => "push",
+                _ => "workflow_dispatch"
+            };
             processInfo.Environment["GITHUB_RUN_ID"] = "12345";
             processInfo.Environment["GITHUB_SHA"] = new string('a', 40);
             using var process = Process.Start(processInfo)!;

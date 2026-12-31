@@ -11,7 +11,9 @@ public sealed class StagingPublisherSqlTests
         Assert.Equal("true", Environment.GetEnvironmentVariable("GITHUB_ACTIONS"));
         Assert.Equal("leoperetti/authcraft-api", Environment.GetEnvironmentVariable("GITHUB_REPOSITORY"));
         Assert.Equal("refs/heads/main", Environment.GetEnvironmentVariable("GITHUB_REF"));
-        Assert.Equal("workflow_dispatch", Environment.GetEnvironmentVariable("GITHUB_EVENT_NAME"));
+        Assert.Contains(
+            Environment.GetEnvironmentVariable("GITHUB_EVENT_NAME"),
+            new[] { "push", "workflow_dispatch" });
         var token = Environment.GetEnvironmentVariable("AUTHCRAFT_SQL_ACCESS_TOKEN");
         Assert.False(string.IsNullOrWhiteSpace(token), "A process-scoped SQL token is required.");
 
@@ -120,7 +122,7 @@ public sealed class StagingPublisherSqlFactAttribute : FactAttribute
     {
         if (Environment.GetEnvironmentVariable("AUTHCRAFT_VERIFY_STAGING_PUBLISHER") != "true")
         {
-            Skip = "Only the explicitly dispatched Staging publisher diagnostic enables this remote SQL check.";
+            Skip = "Only an authorized Staging publisher push or dispatched diagnostic enables this remote SQL check.";
         }
     }
 }
