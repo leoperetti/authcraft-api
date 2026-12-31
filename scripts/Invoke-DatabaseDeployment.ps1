@@ -349,7 +349,8 @@ try {
             memberships = @('CK_memberships_status')
             tenants = @('CK_tenants_status')
             payment_attempts = @(
-                'FK_payment_attempts_tenants', 'CK_payment_attempts_amount',
+                'FK_payment_attempts_tenants', 'FK_payment_attempts_seller_accounts',
+                'CK_payment_attempts_amount',
                 'CK_payment_attempts_currency', 'CK_payment_attempts_state',
                 'CK_payment_attempts_recovery_status', 'CK_payment_attempts_failures',
                 'CK_payment_attempts_ack', 'CK_payment_attempts_utc')
@@ -360,11 +361,30 @@ try {
                 'CK_payment_results_utc')
             payment_notifications = @(
                 'FK_payment_notifications_tenants', 'FK_payment_notifications_attempts',
+                'FK_payment_notifications_sellers',
                 'CK_payment_notifications_status', 'CK_payment_notifications_utc')
             payment_verifications = @(
                 'FK_payment_verifications_attempts', 'FK_payment_verifications_tenants',
                 'CK_payment_verifications_outcome', 'CK_payment_verifications_recovery',
                 'CK_payment_verifications_evidence', 'CK_payment_verifications_utc')
+            seller_accounts = @(
+                'FK_seller_accounts_tenants', 'CK_seller_accounts_environment',
+                'CK_seller_accounts_status', 'CK_seller_accounts_provider',
+                'CK_seller_accounts_actor', 'CK_seller_accounts_secret_refs',
+                'CK_seller_accounts_return_url', 'CK_seller_accounts_utc',
+                'CK_seller_accounts_updated_utc', 'CK_seller_accounts_version')
+            seller_account_operations = @(
+                'FK_seller_account_operations_tenants',
+                'FK_seller_account_operations_sellers',
+                'CK_seller_account_operations_environment',
+                'CK_seller_account_operations_actor',
+                'CK_seller_account_operations_response',
+                'CK_seller_account_operations_utc')
+            seller_account_secret_versions = @(
+                'FK_seller_secret_versions_accounts',
+                'CK_seller_secret_versions_ref',
+                'CK_seller_secret_versions_window',
+                'CK_seller_secret_versions_utc')
         }
         $unrecognizedSql = $deploymentSql
         foreach ($tableName in $validationTargets.Keys) {

@@ -297,6 +297,21 @@ public sealed class DatabaseDeploymentReviewTests
                     $constraints = Get-Content -LiteralPath (Join-Path (Split-Path $env:REVIEW_TEST_VALIDATION_SQL) 'ValidateConstraints.sql') -Raw
                     $validation = $validation.Replace(':r .\ValidateConstraints.sql', $constraints)
                     $sql = "CREATE TABLE dbo.synthetic_test (id INT);`nGO`n" + $validation + "`nGO`n"
+                    if ($env:REVIEW_TEST_SCENARIO -eq 'automatic-staging-push') {
+                        $paymentConstraints = @(
+                            "ALTER TABLE [dbo].[payment_attempts] WITH NOCHECK ADD CONSTRAINT [FK_payment_attempts_seller_accounts] FOREIGN KEY ([seller_association_id]) REFERENCES [dbo].[seller_accounts] ([id]);",
+                            "ALTER TABLE [dbo].[payment_notifications] WITH NOCHECK ADD CONSTRAINT [FK_payment_notifications_sellers] FOREIGN KEY ([seller_association_id]) REFERENCES [dbo].[seller_accounts] ([id]);",
+                            "ALTER TABLE [dbo].[seller_account_operations] WITH NOCHECK ADD CONSTRAINT [FK_seller_account_operations_tenants] FOREIGN KEY ([tenant_id]) REFERENCES [dbo].[tenants] ([id]);",
+                            "ALTER TABLE [dbo].[seller_account_operations] WITH NOCHECK ADD CONSTRAINT [FK_seller_account_operations_sellers] FOREIGN KEY ([seller_association_id]) REFERENCES [dbo].[seller_accounts] ([id]);",
+                            "ALTER TABLE [dbo].[seller_account_operations] WITH NOCHECK ADD CONSTRAINT [CK_seller_account_operations_environment] CHECK ([environment] IS NOT NULL);",
+                            "ALTER TABLE [dbo].[seller_account_secret_versions] WITH NOCHECK ADD CONSTRAINT [FK_seller_secret_versions_accounts] FOREIGN KEY ([seller_association_id]) REFERENCES [dbo].[seller_accounts] ([id]);",
+                            "ALTER TABLE [dbo].[seller_account_secret_versions] WITH NOCHECK ADD CONSTRAINT [CK_seller_secret_versions_ref] CHECK ([webhook_secret_ref] IS NOT NULL);",
+                            "ALTER TABLE [dbo].[seller_accounts] WITH NOCHECK ADD CONSTRAINT [FK_seller_accounts_tenants] FOREIGN KEY ([tenant_id]) REFERENCES [dbo].[tenants] ([id]);",
+                            "ALTER TABLE [dbo].[seller_accounts] WITH NOCHECK ADD CONSTRAINT [CK_seller_accounts_environment] CHECK ([environment] IS NOT NULL);"
+                        )
+                        $sql = "CREATE TABLE dbo.synthetic_test (id INT);`nGO`n" +
+                            ($paymentConstraints -join "`nGO`n") + "`nGO`n" + $validation + "`nGO`n"
+                    }
                     if ($env:REVIEW_TEST_SCENARIO -eq 'destructive-plan') { $sql = 'DROP TABLE dbo.existing_data;' }
                     if ($env:REVIEW_TEST_SCENARIO -in @('unvalidated-check', 'evaluate-unvalidated-check')) {
                         $sql = 'ALTER TABLE [dbo].[synthetic_test] WITH NOCHECK ADD CONSTRAINT [CK_test] CHECK (id > 0);'
