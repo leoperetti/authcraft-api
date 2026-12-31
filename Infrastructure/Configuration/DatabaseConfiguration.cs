@@ -25,6 +25,12 @@ public static class DatabaseConfiguration
             return connectionString;
         }
 
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                $"DatabaseConnectionString is required for the {environmentName} environment.");
+        }
+
         SqlConnectionStringBuilder connection;
         try
         {
