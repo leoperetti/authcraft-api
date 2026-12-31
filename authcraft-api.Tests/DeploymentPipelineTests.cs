@@ -674,6 +674,7 @@ public sealed class DeploymentPipelineTests
                         } else {
                             $assignments = @(
                                 @{ principalId = '2a446033-801f-444c-985e-6519c4661632'; roleDefinitionName = 'Reader'; scope = $scope },
+                                @{ principalId = '2a446033-801f-444c-985e-6519c4661632'; roleDefinitionName = 'Key Vault Secrets User'; scope = $scope },
                                 @{ principalId = 'staging-runtime'; roleDefinitionName = 'Key Vault Secrets User'; scope = $scope }
                             )
                         }

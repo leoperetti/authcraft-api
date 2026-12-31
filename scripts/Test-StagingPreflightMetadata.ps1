@@ -102,7 +102,7 @@ if ($runtimeEnvironment.Count -ne 1 -or $runtimeEnvironment[0].value -cne $expec
 $expectedPublisherRoles = @{}
 $expectedPublisherRoles[$appScope] = @('Reader', 'Website Contributor')
 $expectedPublisherRoles[$databaseScope] = @('Reader')
-$expectedPublisherRoles[$vaultScope] = @('Reader')
+$expectedPublisherRoles[$vaultScope] = @('Reader', 'Key Vault Secrets User')
 foreach ($resourceScope in $expectedPublisherRoles.Keys) {
     $publisherRoles = @($roleAssignmentsByScope[$resourceScope] | Where-Object {
         $_.principalId -ceq $expected.publisher_principal_id -and
