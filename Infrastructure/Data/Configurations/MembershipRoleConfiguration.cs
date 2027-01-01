@@ -24,17 +24,10 @@ namespace Infrastructure.Data.Configurations
 
             builder.HasOne(membershipRole => membershipRole.Membership)
                    .WithMany(membership => membership.MembershipRoles)
-                   .HasForeignKey(membershipRole => membershipRole.MembershipId)
-                   .HasPrincipalKey(membership => membership.IdentityId)
-                   .HasConstraintName("FK_membership_roles_memberships")
-                   .OnDelete(DeleteBehavior.Cascade);
-
-            builder.HasOne<Membership>()
-                   .WithMany()
                    .HasForeignKey(membershipRole => new { membershipRole.MembershipId, membershipRole.TenantId })
                    .HasPrincipalKey(membership => new { membership.IdentityId, membership.TenantId })
                    .HasConstraintName("FK_membership_roles_membership_tenant")
-                   .OnDelete(DeleteBehavior.NoAction);
+                   .OnDelete(DeleteBehavior.Cascade);
 
             builder.HasOne(membershipRole => membershipRole.Role)
                    .WithMany(role => role.MembershipRoles)

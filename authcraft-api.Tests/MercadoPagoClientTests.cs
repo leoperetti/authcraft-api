@@ -5,6 +5,85 @@ namespace authcraft_api.Tests;
 
 public sealed class MercadoPagoClientTests
 {
+    [Theory]
+    [InlineData("test", "https://sandbox.mercadopago.test/checkout/123")]
+    [InlineData("production", "https://www.mercadopago.test/checkout/123")]
+    public async Task CreatePreference_uses_checkout_url_for_configured_environment(
+        string environment,
+        string expectedCheckoutUrl)
+    {
+        var handler = new RecordingHandler(
+            """
+            {
+              "id": "123",
+              "init_point": "https://www.mercadopago.test/checkout/123",
+              "sandbox_init_point": "https://sandbox.mercadopago.test/checkout/123"
+            }
+            """,
+            HttpStatusCode.Created);
+        var client = new MercadoPagoClient(
+            new HttpClient(handler),
+            new MercadoPagoOptions
+            {
+                Enabled = true,
+                Environment = environment,
+                AccessToken = "test-token",
+                ReturnUrl = "https://consumer.test/return",
+                NotificationUrl = "https://authcraft.test/webhook",
+                BaseUrl = "https://mercadopago.test"
+            });
+
+        var preference = await client.CreatePreferenceAsync(
+            new MercadoPagoConnection(
+                Guid.NewGuid(),
+                1,
+                "scoped-access-token",
+                "webhook-secret",
+                "12345",
+                "https://consumer.test/return",
+                "https://authcraft.test/webhook"),
+            Guid.NewGuid(),
+            100m,
+            "ARS");
+
+        Assert.Equal(expectedCheckoutUrl, preference.CheckoutUrl);
+    }
+
+    [Fact]
+    public async Task CreatePreference_rejects_preference_without_sandbox_url_in_test()
+    {
+        var handler = new RecordingHandler(
+            """
+            {
+              "id": "123",
+              "init_point": "https://www.mercadopago.test/checkout/123"
+            }
+            """,
+            HttpStatusCode.Created);
+        var client = new MercadoPagoClient(
+            new HttpClient(handler),
+            new MercadoPagoOptions
+            {
+                Enabled = true,
+                Environment = "test",
+                BaseUrl = "https://mercadopago.test"
+            });
+
+        await Assert.ThrowsAsync<MercadoPagoProviderException>(
+            () => client.CreatePreferenceAsync(
+                new MercadoPagoConnection(
+                    Guid.NewGuid(),
+                    1,
+                    "scoped-access-token",
+                    "webhook-secret",
+                    "12345",
+                    "https://consumer.test/return",
+                    "https://authcraft.test/webhook"),
+                Guid.NewGuid(),
+                100m,
+                "ARS"));
+    }
+
     [Fact]
     public async Task Search_uses_provider_date_format_with_milliseconds()
     {
@@ -67,13 +146,79 @@ public sealed class MercadoPagoClientTests
             payment.UpdatedAt);
     }
 
+    [Fact]
+    public async Task Too_many_requests_preserves_retry_after()
+    {
+        var handler = new RecordingHandler(
+            """{"message":"rate limit"}""",
+            HttpStatusCode.TooManyRequests,
+            TimeSpan.FromSeconds(37));
+        var client = new MercadoPagoClient(
+            new HttpClient(handler),
+            new MercadoPagoOptions
+            {
+                Enabled = true,
+                AccessToken = "test-token",
+                BaseUrl = "https://mercadopago.test"
+            });
+
+        var exception = await Assert.ThrowsAsync<MercadoPagoProviderException>(
+            () => client.GetPaymentAsync("12345"));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, exception.StatusCode);
+        Assert.Equal(TimeSpan.FromSeconds(37), exception.RetryAfter);
+    }
+
+    [Fact]
+    public async Task Too_many_requests_preserves_http_date_retry_after()
+    {
+        var retryAt = DateTimeOffset.UtcNow.AddMinutes(2);
+        var handler = new RecordingHandler(
+            """{"message":"rate limit"}""",
+            HttpStatusCode.TooManyRequests,
+            retryAt);
+        var client = new MercadoPagoClient(
+            new HttpClient(handler),
+            new MercadoPagoOptions
+            {
+                Enabled = true,
+                AccessToken = "test-token",
+                BaseUrl = "https://mercadopago.test"
+            });
+
+        var exception = await Assert.ThrowsAsync<MercadoPagoProviderException>(
+            () => client.GetPaymentAsync("12345"));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, exception.StatusCode);
+        Assert.NotNull(exception.RetryAfter);
+        Assert.InRange(exception.RetryAfter.Value, TimeSpan.FromSeconds(100), TimeSpan.FromMinutes(2));
+    }
+
     private sealed class RecordingHandler : HttpMessageHandler
     {
         private readonly string _response;
+        private readonly HttpStatusCode _statusCode;
+        private readonly TimeSpan? _retryAfter;
+        private readonly DateTimeOffset? _retryAt;
 
-        public RecordingHandler(string response)
+        public RecordingHandler(
+            string response,
+            HttpStatusCode statusCode = HttpStatusCode.OK,
+            TimeSpan? retryAfter = null,
+            DateTimeOffset? retryAt = null)
         {
             _response = response;
+            _statusCode = statusCode;
+            _retryAfter = retryAfter;
+            _retryAt = retryAt;
+        }
+
+        public RecordingHandler(
+            string response,
+            HttpStatusCode statusCode,
+            DateTimeOffset retryAt)
+            : this(response, statusCode, null, retryAt)
+        {
         }
 
         public Uri? RequestUri { get; private set; }
@@ -82,10 +227,21 @@ public sealed class MercadoPagoClientTests
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             RequestUri = request.RequestUri;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            var response = new HttpResponseMessage(_statusCode)
             {
                 Content = new StringContent(_response)
-            });
+            };
+            if (_retryAfter is { } retryAfter)
+            {
+                response.Headers.RetryAfter =
+                    new System.Net.Http.Headers.RetryConditionHeaderValue(retryAfter);
+            }
+            else if (_retryAt is { } retryAt)
+            {
+                response.Headers.RetryAfter =
+                    new System.Net.Http.Headers.RetryConditionHeaderValue(retryAt);
+            }
+            return Task.FromResult(response);
         }
     }
 }

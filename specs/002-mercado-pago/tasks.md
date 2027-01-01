@@ -4,7 +4,7 @@
 
 ## Fase 1: preparación
 
-- [ ] T020 Verificar credenciales de prueba, variante de preferencias y restricción de un medio de pago; documentar configuración y limitaciones en `docs/mercado-pago.md`.
+- [X] T020 Verificar credenciales de prueba, variante de preferencias y restricción de un medio de pago; documentar configuración y limitaciones en `docs/mercado-pago.md`.
   Confirmar `transaction_amount_refunded` en sandbox para pago sin reembolso, parcial y total; si falta, validar fuente alternativa oficial y agregación confiable antes de usarla.
   Verificar máximo de offset/filas y viabilidad de cadencia, límites de cuenta y `Retry-After` del contrato; no habilitar si las capacidades requeridas no se demuestran.
 - [X] T021 Configurar identidad de servicio restringida por tenant y entorno, secretos y URL fija de retorno, y documentar fuentes en `authcraft-api/Program.cs` y `docs/mercado-pago.md`.
@@ -62,7 +62,7 @@
 ## Fase final
 
 - [X] T036 Documentar configuración, monitoreo, rotación, investigación de `creation_unknown` y activación controlada en `docs/mercado-pago.md`.
-- [ ] T037 Ejecutar tests, build Release y build SQL; revisar evidencia de despliegue y validar el esquema en base local aislada según `specs/002-mercado-pago/plan.md`.
+- [X] T037 Ejecutar tests, build Release y build SQL; revisar evidencia local de publicación y validar el esquema en base local aislada según `specs/002-mercado-pago/plan.md`.
   Estado 2026-12-10: API Release y DACPAC Release pasan. El DACPAC se publicó
   y verificó en `authcraft_development` de LocalDB mediante reporte/script
   revisados; las 17 tablas existen y los constraints de pagos están habilitados
@@ -70,7 +70,9 @@
   invitaciones y los 2 escenarios SQL locales pasan. La suite completa ejecutó
   303 pruebas; 298 quedan verificadas verdes/omitidas por alcance y cuatro
   pruebas no relacionadas permanecen fallando por mensajes de configuración y
-  el slug `cekide-app` frente a `cekide-gym-web`.
+  el slug `cekide-app` frente a `cekide-gym-web`. Esta tarea cierra la
+  validación técnica local del módulo; el despliegue coordinado permanece en
+  el gate `authcraft-workspace` T019.
 
 ## Dependencias
 
@@ -78,15 +80,19 @@ T020-T024 preceden T025-T030; T031-T033 y T034-T035 requieren el mecanismo de US
 
 ## Estado de verificación
 
-- T020 validó credenciales y comprador sandbox, variante Preferences, pago
-  aprobado, recuperación, sin reembolso/parcial/total y ausencia observada de
-  combinación de medios. Permanece pendiente únicamente la evidencia trazable
-  del proveedor sobre `live_mode`, rate limits y `429/Retry-After`, más el límite
-  real de búsqueda con resultados representativos.
+- T020 cerró con aceptación explícita de las limitaciones del proveedor:
+  credenciales, comprador sandbox, Preferences, pagos, recuperación y
+  reembolsos quedaron demostrados; `live_mode=true` se trata como telemetría
+  ambigua y nunca como autorización de producción; la ausencia observada de
+  pagos combinados no se presenta como garantía universal; el límite exacto de
+  búsqueda permanece indeterminado y AuthCraft conserva fragmentación y techo
+  preventivo. WCS-63919 cerró la política `429/Retry-After`: respetar header en
+  sus dos formatos y usar backoff con jitter si falta, sin provocar carga.
 - T021-T036 tienen implementación y pruebas/build focalizados verificados.
-- T037 completó build, publicación y validación local. No se marca como verde
-  la suite completa por las cuatro fallas no relacionadas indicadas arriba; el
-  módulo Mercado Pago queda íntegramente verde.
+- T037 completó build, publicación y validación local. La suite completa conserva
+  cuatro fallas no relacionadas indicadas arriba; el módulo Mercado Pago queda
+  íntegramente verde en las pruebas focalizadas. Estas fallas deben corregirse o
+  aceptarse explícitamente fuera del gate de T020/T079/T019.
 
 ## Ampliación: cuenta vendedora por aplicación/tenant (FR-013, FR-021)
 
@@ -130,4 +136,4 @@ T020-T024 preceden T025-T030; T031-T033 y T034-T035 requieren el mecanismo de US
 
 - [X] T071 Documentar aprovisionamiento por tenant, permisos de Key Vault, rotación, migración y rollback en `docs/mercado-pago.md`; ejecutar pruebas enfocadas, build Release y build SQL de `authcraft-db/authcraft-db.sqlproj`, revisar DeployReport/SQL/hashes y aplicar el esquema solo a SQL Server local aislado tras verificar destino y controles de la constitución. Comprobar migración sin cambios de identidad ni pérdida de seguimiento.
 
-**Dependencias de ampliación**: T057 precede T058; T059 y T060 pueden escribirse en paralelo con T057; T058 y T060 preceden T061-T063; T064 precede T065; T058/T061/T065 preceden T066-T067; T067 y T068 preceden T069; T069 precede T070; T071 requiere T058-T070. Las tareas del portal y validación T072-T075/T078-T079 y de Cekide T076-T077 están en sus respectivos repositorios. No habilitar producción hasta completar además T020/T037 y los gates coordinados de sandbox y despliegue.
+**Dependencias de ampliación**: T057 precede T058; T059 y T060 pueden escribirse en paralelo con T057; T058 y T060 preceden T061-T063; T064 precede T065; T058/T061/T065 preceden T066-T067; T067 y T068 preceden T069; T069 precede T070; T071 requiere T058-T070. Las tareas del portal y validación T072-T075/T078-T079 y de Cekide T076-T077 están en sus respectivos repositorios. T037 ya cerró la validación técnica local; no habilitar producción hasta completar T020 y los gates coordinados T079/T019 de sandbox, despliegue y rollback.

@@ -94,6 +94,12 @@ Evidencia local coordinada 2026-12-29:
   cuenta vendedora desde la aplicación; no se guardan como configuración global
   ni se incluyen en evidencia, código o control de versiones. La clave pública
   histórica no es necesaria para Checkout Pro.
+- En `test`, el cliente conserva `sandbox_init_point` de la preferencia y lo usa
+  como URL de checkout; no degrada a `init_point` si falta el URL sandbox.
+  `init_point` se usa únicamente en `production`. Esto evita mezclar Checkout Pro
+  sandbox con el recorrido normal tras una rotación de credenciales. Una
+  preferencia ya persistida no se reinterpreta ni se regenera; los intentos
+  afectados deben reproducirse con una preferencia nueva.
 - La documentación oficial indica que un token de prueba puede comenzar con
   `APP_USR`; el prefijo no basta para distinguir entornos. Antes de crear
   recursos, verificar con la cuenta autenticada que sea un usuario de prueba
@@ -234,12 +240,17 @@ se ha demostrado que el MVP pueda excluir ese flujo.
   dos años respondieron HTTP 200 por referencia, pese a la documentación que
   exige intervalos menores de 365 días. AuthCraft conserva fragmentación temporal
   preventiva y debe mantenerla aunque el proveedor la acepte en este contexto.
-- No se provocó `429` deliberadamente. Las cinco pruebas focalizadas de
-  `PaymentRecoveryTests` pasaron: paginación/deduplicación, resultados parciales,
-  backoff, cadencia diaria posterior al acuse y precedencia de `Retry-After`
-  sobre el límite de 15 minutos. Falta evidencia del proveedor para el rate
-  limit real y su cabecera HTTP; no confundir la prueba determinista interna con
-  validación sandbox de la cuenta.
+- Soporte Mercado Pago, caso `WCS-63919` del 2026-12-31, confirmó que no publica
+  una cuota o ventana contractual fija para este flujo y desaconsejó inducir
+  un `429`, pues podría bloquear la aplicación. Recomienda respetar
+  `Retry-After` cuando existe, aceptar tanto delta-segundos como fecha HTTP y,
+  en ausencia del header, usar backoff exponencial con jitter y reintentos
+  limitados. AuthCraft ya implementa ambos formatos, precedencia del header y
+  backoff 30-900 segundos con jitter de hasta 20%; Cekide conserva el `429` y
+  propaga `Retry-After` sin exponer detalles internos. Las pruebas focalizadas
+  cubren ambas formas del encabezado y la cadena completa de propagación.
+  Esta política oficial cierra la pregunta operativa de rate limit; no establece
+  ni permite inventar una cuota numérica.
 - La suite focalizada completa de AuthCraft ejecutó 21 pruebas sobre creación
   idempotente, autorización de servicio, webhook, recuperación, conciliación,
   paginación, estados, reembolsos y cadencia; todas pasaron. Esto cubre el
@@ -266,31 +277,34 @@ se ha demostrado que el MVP pueda excluir ese flujo.
   el inventario esperado de 17 tablas.
 - La suite focalizada final de pagos ejecutó 23 pruebas, todas correctas.
 
-## Pendiente antes de cerrar T020
+## Resolución y limitaciones aceptadas de T020
 
-1. Conservar la aclaración del asistente automatizado y obtener, si Mercado Pago
-   lo permite, una respuesta oficial o trazable sobre `live_mode=true`. La cuenta
+1. Mercado Pago no aportó una explicación oficial concluyente sobre
+   `live_mode=true`. La cuenta
    vendedora aparece como `test_user`, el comprador pertenece a las cuentas de
    prueba de la misma aplicación y la referencia correlacionada identifica el
    pago; además, el mismo valor apareció tanto en `init_point` como en
-   `sandbox_init_point`. No usar el campo como criterio aislado ni interpretar
-   esa discrepancia como autorización para probar contra cuentas reales.
+   `sandbox_init_point`. Se acepta la limitación: AuthCraft nunca usa este campo
+   para clasificar el entorno ni autorizar producción; credenciales, entorno
+   configurado y cuenta autenticada son la fuente de verdad.
 2. Completar pagos aprobados de prueba y consultar `/v1/payments/{id}` antes y
    después de reembolsos parcial y total. Comprobar el campo documentado
    `transaction_amount_refunded`, importes, moneda y estados. Si falta o no es
    confiable, verificar una fuente oficial alternativa y su agregación; nunca
    asumir cero.
-3. Demostrar con configuración y checkout de prueba que no se ofrecen pagos
-   combinados; si no puede garantizarse, mantener bloqueada la activación y
-   rediseñar la conciliación de órdenes antes de habilitar.
-4. Determinar límites efectivos de búsqueda con resultados representativos,
-   paginación y fragmentación temporal. Las respuestas vacías con offset mayor
-   de 10000 no establecen el máximo. No generar tráfico masivo ni asumir un
-   límite numérico no demostrado.
-5. Validar límites de cuenta, cadencia de consultas y comportamiento ante
-   `429`/`Retry-After` mediante documentación, soporte o pruebas autorizadas y
-   acotadas. Si no se puede demostrar la política requerida, dejar el gate
-   abierto y no activar cobros.
+3. El checkout observado no ofreció dividir el importe entre dos medios. Se
+   acepta como evidencia de esta cuenta/configuración, no como garantía
+   universal del proveedor. La conciliación conserva todos los resultados y
+   bloquea acreditación ante múltiples pagos o discrepancias.
+4. No se afirma un máximo contractual de búsqueda. AuthCraft conserva páginas
+   de hasta 1000, fragmenta ventanas temporales y evita inferencias a partir de
+   respuestas vacías o errores no concluyentes.
+5. WCS-63919 cerró la política operativa: respetar `Retry-After` cuando existe,
+   aceptar delta-segundos o fecha HTTP y usar backoff exponencial con jitter si
+   falta. No se induce tráfico para provocar un `429`.
+
+Estas limitaciones aceptan T020 como investigación suficiente, pero no
+autorizan activar cobros. El gate restante sigue siendo T019.
 
 ## Referencias oficiales
 

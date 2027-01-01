@@ -13,7 +13,7 @@ namespace Infrastructure.Data.Configurations
                 tableBuilder.HasCheckConstraint("CK_memberships_status", "[status] IN ('invited','active','suspended','removed')");
             });
 
-            builder.HasKey(membership => membership.IdentityId);
+            builder.HasKey(membership => new { membership.IdentityId, membership.TenantId });
 
             builder.Property(membership => membership.IdentityId)
                 .HasColumnName("identity_id")

@@ -136,6 +136,20 @@ public sealed class MercadoPagoClient : IMercadoPagoClient
         }
     }
 
+    private string? SelectCheckoutUrl(PreferenceResponse? preference)
+    {
+        if (preference is null)
+        {
+            return null;
+        }
+
+        var checkoutUrl = _options.Environment.Equals(
+            "test", StringComparison.OrdinalIgnoreCase)
+            ? preference.SandboxInitPoint
+            : preference.InitPoint;
+        return string.IsNullOrWhiteSpace(checkoutUrl) ? null : checkoutUrl;
+    }
+
     public async Task<MercadoPagoPreference> CreatePreferenceAsync(
         Guid attemptId, decimal amount, string currency,
         CancellationToken cancellationToken = default)
@@ -170,15 +184,16 @@ public sealed class MercadoPagoClient : IMercadoPagoClient
         await EnsureSuccessAsync(response, cancellationToken);
         var preference = await response.Content.ReadFromJsonAsync<PreferenceResponse>(
             JsonOptions, cancellationToken);
+        var checkoutUrl = SelectCheckoutUrl(preference);
         if (preference is null ||
             string.IsNullOrWhiteSpace(preference.Id) ||
-            string.IsNullOrWhiteSpace(preference.InitPoint))
+            checkoutUrl is null)
         {
             throw new MercadoPagoProviderException(
                 "Mercado Pago devolvió una preferencia sin identificador o URL.");
         }
 
-        return new MercadoPagoPreference(preference.Id, preference.InitPoint);
+        return new MercadoPagoPreference(preference.Id, checkoutUrl);
     }
 
     public async Task<MercadoPagoPreference> CreatePreferenceAsync(
@@ -234,15 +249,16 @@ public sealed class MercadoPagoClient : IMercadoPagoClient
         await EnsureSuccessAsync(response, cancellationToken);
         var preference = await response.Content.ReadFromJsonAsync<PreferenceResponse>(
             JsonOptions, cancellationToken);
+        var checkoutUrl = SelectCheckoutUrl(preference);
         if (preference is null ||
             string.IsNullOrWhiteSpace(preference.Id) ||
-            string.IsNullOrWhiteSpace(preference.InitPoint))
+            checkoutUrl is null)
         {
             throw new MercadoPagoProviderException(
                 "Mercado Pago devolvió una preferencia sin identificador o URL.");
         }
 
-        return new MercadoPagoPreference(preference.Id, preference.InitPoint);
+        return new MercadoPagoPreference(preference.Id, checkoutUrl);
     }
 
     public async Task<MercadoPagoSearchPage> SearchAsync(
@@ -435,7 +451,8 @@ public sealed class MercadoPagoClient : IMercadoPagoClient
 
     private sealed record PreferenceResponse(
         [property: JsonPropertyName("id")] string? Id,
-        [property: JsonPropertyName("init_point")] string? InitPoint);
+        [property: JsonPropertyName("init_point")] string? InitPoint,
+        [property: JsonPropertyName("sandbox_init_point")] string? SandboxInitPoint);
 
     private sealed record SearchResponse(
         [property: JsonPropertyName("paging")] PagingResponse? Paging,
